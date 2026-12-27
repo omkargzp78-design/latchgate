@@ -11,10 +11,10 @@ data class PomodoroPreset(
 )
 
 val pomodoroPresets = listOf(
-    PomodoroPreset("25/5 Classic", 25, 5, 15, 4),
-    PomodoroPreset("50/10 Deep", 50, 10, 20, 2),
-    PomodoroPreset("90/20 Ultra", 90, 20, 30, 2),
-    PomodoroPreset("15/3 Sprint", 15, 3, 10, 4)
+    PomodoroPreset("25/5", 25, 5, 15, 4),
+    PomodoroPreset("50/10", 50, 10, 20, 2),
+    PomodoroPreset("90/20", 90, 20, 30, 2),
+    PomodoroPreset("15/3", 15, 3, 10, 4)
 )
 
 fun pomodoroRewardMinutes(focusMinutes: Int): Int = when {

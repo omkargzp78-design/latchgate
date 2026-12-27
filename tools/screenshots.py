@@ -65,11 +65,11 @@ def edit_name():
 
 
 def reveal(text):
-    for _ in range(6):
-        time.sleep(.8)
+    for _ in range(14):
+        time.sleep(.7)
         if any(n.get("text")==text for n in nodes_now()):
             return
-        adb("shell", "input", "swipe", "700", "1670", "700", "1150", "600")
+        adb("shell", "input", "swipe", "700", "1750", "700", "950", "450")
     raise RuntimeError("Could not scroll to " + text)
 
 
@@ -178,6 +178,8 @@ try:
     tap("Exit test")
     check_text("Shields")
     tap("Insights")
+    reveal("Focus minutes")
+    capture("focus_insights")
     reveal("Habit calendar")
     capture("calendar")
     reveal("Screen time")
