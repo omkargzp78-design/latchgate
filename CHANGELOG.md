@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0-beta.5](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.5) (Pending release)
+
+Android version code 5.
+
+- Add two interactive OLED home screen widgets: Daily Progress ring and Today's Habits checklist (with one-tap manual check-in and explicit non-exported action receiver).
+- Add schedule-aware individual habit streaks (current, best, total, 30-day rate) and a per-habit detail sheet with a 12-week heatmap.
+- Add a GitHub-style 16-week habit contribution calendar in Insights with tap-to-inspect daily details and honest history tracking (imports only verifiable completions and non-grouped ledger entries).
+- Add custom habit icons (14 bundled minimal vector strokes), 8 OLED-calibrated habit colors, weekday scheduling (`Every day`, `Weekdays`, `Weekends`, or custom days), and habit reordering (drag handle + accessible arrow controls).
+- Add Deep Focus mode with Pomodoro cycles (`25/5 Classic`, `50/10 Deep`, `15/3 Sprint`, or custom), Pause/Resume, Skip, cycle pass rewards, and full-screen OLED countdown.
+- Add Room v1 → v2 migration preserving all existing habit IDs, pass balances, schedules, and encrypted storage.
+- Apply selected accent color consistently across tabs, Today ring, wallet, shields, gate overlay, floating countdown, and widgets; add subtle OLED animations respecting Reduced Motion.
+- Fix focus cancellation leaving pending WorkManager jobs, grouped focus badge label, phantom Good App usage during screen-off events, stale midnight date display, `reset()` edge case, unsafe routine JSON parsing, active-pass `SOCIAL_INTERCEPTED` counting, and `startForegroundService` guard.
+
 ## [1.0.0-beta.4](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.4)
 
 Android version code 4.

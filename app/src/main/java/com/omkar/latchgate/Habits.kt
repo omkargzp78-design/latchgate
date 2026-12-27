@@ -1,220 +1,769 @@
 package com.omkar.latchgate
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.*
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.*
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.*
-import kotlinx.coroutines.*
-import java.time.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
-fun Panel(content:@Composable ColumnScope.()->Unit) {
-    Surface(Modifier.fillMaxWidth().padding(vertical=6.dp),shape=RoundedCornerShape(17.dp),border=Hairline,color=CardBlack) {
-        Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
+fun Today(
+    repo: Repository,
+    habits: List<Habit>,
+    completions: List<HabitCompletion>,
+    ledger: List<Entry>,
+    today: LocalDate,
+    now: Long,
+    p: Preferences,
+    onOpenDeepFocus: () -> Unit,
+    replay: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val view = LocalView.current
+    val accent = LocalAccent.current
+    val reduced = LocalReducedMotion.current
+
+    val scheduledHabits = remember(habits, today) { habits.filter { scheduledOn(it.daysMask, today) } }
+    val offTodayHabits = remember(habits, today) { habits.filter { !scheduledOn(it.daysMask, today) } }
+    val done = scheduledHabits.count { it.isCompletedToday }
+    val targetCount = scheduledHabits.size
+    val progressTarget = if (targetCount == 0) {
+        if (habits.isEmpty()) 0f else 1f
+    } else done.toFloat() / targetCount.toFloat()
+    val progress by animateFloatAsState(progressTarget, if (reduced) snap() else motion, label = "habits")
+
+    val datesByHabit = remember(completions) {
+        completions.mapNotNull { c -> parseDateKey(c.dateKey)?.let { c.habitId to it } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, list) -> list.toSet() }
     }
-}
-@Composable
-fun Badge(text:String,color:Color=Mint,click:(()->Unit)?=null) {
-    Text(text,Modifier.clip(CircleShape).background(color.copy(.11f))
-        .then(if(click!=null) Modifier.clickable { click() } else Modifier).padding(horizontal=10.dp,vertical=6.dp),
-        color=color,fontSize=12.sp,lineHeight=16.sp)
-}
-@Composable
-fun Choices(labels:List<String>,selected:Int,choose:(Int)->Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        labels.forEachIndexed { i,label -> Badge(label,if(i==selected) Mint else Color.LightGray) { choose(i) } }
+
+    // Preserve Beta 4 continuity: overall streak counts days with a reward OR a logged habit completion.
+    val activeDays = remember(ledger, completions) {
+        val rewardDays = ledger.filter { it.deltaPasses > 0 }.map {
+            Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
+        }
+        val habitDays = completions.mapNotNull { parseDateKey(it.dateKey) }
+        (rewardDays + habitDays).toSet()
     }
-}
-@Composable
-fun Today(repo:Repository,habits:List<Habit>,ledger:List<Entry>,now:Long,p:Preferences,replay:()->Unit) {
-    val scope=rememberCoroutineScope()
-    val ctx=LocalContext.current
-    val view=LocalView.current
-    val done=habits.count { it.isCompletedToday }
-    val progress by animateFloatAsState(done.toFloat()/habits.size.coerceAtLeast(1),if(p.on("reduced")) snap() else motion,label="habits")
-    val days=remember(ledger) { ledger.filter { it.deltaPasses>0 }.map {
-        Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate() }.toSet() }
-    var date=LocalDate.now()
-    if(date !in days) date=date.minusDays(1)
-    var streak=0
-    while(date in days) { streak++; date=date.minusDays(1) }
-    var minutes by rememberSaveable { mutableIntStateOf(p.number("quickMinutes").toInt().takeIf { it in 1..120 } ?: 25) }
-    val seconds=((p.number("end")-now+999)/1000).coerceAtLeast(0)
-    val left=habits.filter { !it.isCompletedToday && it.category in listOf(Category.GOOD_APP,Category.FOCUS_TIMER) }
-        .minOfOrNull { it.targetValue-it.currentValue }
-    Box(Modifier.fillMaxWidth().height(250.dp),contentAlignment=Alignment.Center) {
+    val streak = remember(activeDays, today) { computeGlobalStreak(activeDays, today) }
+
+    val quickSeconds = ((p.number("end") - now + 999) / 1000).coerceAtLeast(0)
+    val pomo = remember(p.extra) { p.pomodoro() }
+    val pomoSeconds = (pomo.remainingMillis(now) + 999) / 1000
+    val left = scheduledHabits.filter { !it.isCompletedToday && it.category in listOf(Category.GOOD_APP, Category.FOCUS_TIMER) }
+        .minOfOrNull { it.targetValue - it.currentValue }
+
+    val focusPulse = if (!reduced && (quickSeconds > 0 || (pomo.isActive && !pomo.isPaused))) {
+        val transition = rememberInfiniteTransition(label = "ringPulse")
+        transition.animateFloat(
+            initialValue = 0.05f,
+            targetValue = 0.13f,
+            animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Reverse),
+            label = "halo"
+        ).value
+    } else 0.07f
+
+    Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(246.dp)) {
-            val s=13.dp.toPx()
-            drawCircle(Brush.radialGradient(listOf(Color.Transparent,Mint.copy(.07f),Color.Transparent),radius=size.width/2))
-            val rect=Size(size.width-3*s,size.height-3*s)
-            val offset=Offset(1.5f*s,1.5f*s)
-            drawArc(Color(0xFF10251A),-90f,360f,false,offset,rect,style=Stroke(s))
-            for (halo in 1..3) drawArc(Mint.copy(.055f),-90f,360*progress,false,offset,rect,
-                style=Stroke(s + halo*6.dp.toPx(),cap=StrokeCap.Round))
-            drawArc(Mint,-90f,360*progress,false,offset,rect,style=Stroke(s,cap=StrokeCap.Round))
-        }
-        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            Text(if(habits.isEmpty()) "Ready" else "$done / ${habits.size}",style=Counter,fontSize=34.sp)
-            Text(if(habits.isEmpty()) "Start a focus" else "Habits",color=Color.LightGray)
-            Badge("${streak}d streak",Color.LightGray)
-            Text(when { seconds>0 -> "Focus · ${(seconds+59)/60}m left"; left!=null -> "Next target · ${left}m left"; else -> "Earn a pass below" },fontSize=12.sp,color=Muted)
-        }
-    }
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Panel {
-        Row(Modifier.fillMaxWidth().clickable { expanded=!expanded }.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text(if(seconds>0) "◷  %02d:%02d".format(seconds/60,seconds%60) else "◷   Start ${minutes}m Focus",Modifier.weight(1f),fontSize=17.sp,color=if(seconds>0) Amber else Primary)
-            Badge("+${habits.find { it.id==p.number("focus") && seconds>0 }?.rewardMinutes ?: 15}m Pass")
-            Text(if(expanded) "  ▴" else "  ▶",color=Mint)
-        }
-        if(expanded && seconds==0L) {
-            val presets=listOf(5,15,25,45,60)
-            Choices(presets.map { "${it}m" },presets.indexOf(minutes)) { minutes=presets[it] }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                OutlinedButton({minutes--},enabled=minutes>1) { Text("−") }
-                Text("$minutes min",style=Counter)
-                OutlinedButton({minutes++},enabled=minutes<120) { Text("+") }
+            val s = 13.dp.toPx()
+            drawCircle(Brush.radialGradient(listOf(Color.Transparent, accent.copy(focusPulse), Color.Transparent), radius = size.width / 2))
+            val rect = Size(size.width - 3 * s, size.height - 3 * s)
+            val offset = Offset(1.5f * s, 1.5f * s)
+            drawArc(accent.copy(alpha = 0.12f), -90f, 360f, false, offset, rect, style = Stroke(s))
+            for (halo in 1..3) {
+                drawArc(
+                    accent.copy(alpha = 0.05f * (if (progress > 0f) 1f else 0f)),
+                    -90f, 360f * progress, false, offset, rect,
+                    style = Stroke(s + halo * 6.dp.toPx(), cap = StrokeCap.Round)
+                )
             }
+            drawArc(accent, -90f, 360f * progress, false, offset, rect, style = Stroke(s, cap = StrokeCap.Round))
         }
-        if(expanded) Button({ scope.launch {
-            if(seconds>0) repo.update { it.set("end",0) } else repo.focus(ctx,null,minutes)
-            expanded=false
-        } },Modifier.fillMaxWidth()) { Text(if(seconds>0) "Cancel timer" else "Begin focus") }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(
+                when {
+                    habits.isEmpty() -> "Ready"
+                    targetCount == 0 -> "Rest"
+                    else -> "$done / $targetCount"
+                },
+                style = Counter,
+                fontSize = 34.sp
+            )
+            Text(
+                when {
+                    habits.isEmpty() -> "Start a focus"
+                    targetCount == 0 -> "No habits today"
+                    else -> "Habits"
+                },
+                color = SecondaryText
+            )
+            Badge("${streak}d streak", if (streak > 0) accent else SecondaryText)
+            Text(
+                when {
+                    pomo.isActive -> {
+                        val phaseName = when (pomo.phase) {
+                            FocusPhase.FOCUS -> "Focus"
+                            FocusPhase.SHORT_BREAK -> "Break"
+                            else -> "Long break"
+                        }
+                        "$phaseName · ${(pomoSeconds + 59) / 60}m left"
+                    }
+                    quickSeconds > 0 -> "Focus · ${(quickSeconds + 59) / 60}m left"
+                    left != null -> "Next target · ${left}m left"
+                    else -> "Earn a pass below"
+                },
+                fontSize = 12.sp,
+                color = Muted
+            )
+        }
     }
-    Text("TODAY’S HABITS",Modifier.padding(top=15.dp,bottom=4.dp),fontSize=13.sp,color=Muted)
-    if(habits.isEmpty()) Panel { Text("Add your first daily goal in Habits.",color=Color.LightGray) }
-    habits.forEach { h ->
-        Panel {
-            Row(Modifier.fillMaxWidth().clickable(enabled=!h.isCompletedToday) {
+
+    FocusCard(repo, habits, p, now, onOpenDeepFocus)
+
+    Text("TODAY’S HABITS", Modifier.padding(top = 15.dp, bottom = 4.dp), fontSize = 13.sp, color = Muted)
+    if (habits.isEmpty()) {
+        Panel { Text("Add your first daily goal in Habits.", color = SecondaryText) }
+    } else if (scheduledHabits.isEmpty()) {
+        Panel { Text("Rest day — all your habits are scheduled for other days.", color = SecondaryText) }
+    }
+    scheduledHabits.forEach { h ->
+        key(h.id) {
+            val hStreak = remember(datesByHabit, h.id, h.daysMask, today) {
+                computeHabitStreak(datesByHabit[h.id].orEmpty(), h.daysMask, today)
+            }
+            TodayHabitCard(h, hStreak.current, quickSeconds > 0 || pomo.isActive, accent, reduced) {
                 scope.launch {
-                    when(h.category) {
-                        Category.FOCUS_TIMER -> if(seconds==0L) repo.focus(ctx,h)
+                    when (h.category) {
+                        Category.FOCUS_TIMER -> if (quickSeconds == 0L && !pomo.isActive) {
+                            repo.focus(ctx, h)
+                            view.pulse(Feedback.Confirm)
+                        }
                         Category.GOOD_APP -> ctx.packageManager.getLaunchIntentForPackage(h.targetPackageName.orEmpty())?.let { ctx.startActivity(it) }
-                        else -> if(repo.dao.advance(h.id,null,dayStart())) view.pulse(Feedback.Confirm)
+                        else -> if (repo.dao.advance(h.id, null, dayStart(today))) {
+                            view.pulse(Feedback.Confirm)
+                            repo.syncWidgets()
+                        } else {
+                            view.pulse(Feedback.Tick)
+                            repo.syncWidgets()
+                        }
                     }
                 }
-            },verticalAlignment=Alignment.CenterVertically) {
-                Text(h.title,Modifier.weight(1f),fontSize=17.sp)
-                Column(horizontalAlignment=Alignment.End) {
-                    Text(when {
-                        h.isCompletedToday -> "Completed  ✓"
-                        h.category==Category.FOCUS_TIMER -> "${h.targetValue}m  ▶"
-                        else -> "${h.currentValue} / ${h.targetValue}"+if(h.category==Category.GOOD_APP) "m" else "  ◯"
-                    },style=Counter,color=if(h.isCompletedToday) Mint else Primary)
-                    Badge(if(h.ruleGroupId!=null) "Group" else "+${h.rewardMinutes}m",if(h.isCompletedToday) Muted else Mint)
-                }
             }
-            if(h.category==Category.GOOD_APP || h.targetValue>1 && h.category!=Category.FOCUS_TIMER)
-                LinearProgressIndicator({ h.currentValue.toFloat()/h.targetValue },Modifier.fillMaxWidth(),trackColor=Color(0xFF202025))
         }
     }
-    TextButton(replay) { Text("Replay intro & permissions",color=Color.LightGray) }
+
+    var showOff by rememberSaveable { mutableStateOf(false) }
+    if (offTodayHabits.isNotEmpty()) {
+        TextButton({ showOff = !showOff }, Modifier.padding(top = 4.dp)) {
+            Text(
+                "${if (showOff) "▾" else "▸"} OFF TODAY · ${offTodayHabits.size}",
+                color = Muted,
+                fontSize = 12.sp
+            )
+        }
+        AnimatedVisibility(
+            visible = showOff,
+            enter = if (reduced) fadeIn() else expandVertically() + fadeIn(),
+            exit = if (reduced) fadeOut() else shrinkVertically() + fadeOut()
+        ) {
+            Column {
+                offTodayHabits.forEach { h ->
+                    key(h.id) {
+                        val hStreak = remember(datesByHabit, h.id, h.daysMask, today) {
+                            computeHabitStreak(datesByHabit[h.id].orEmpty(), h.daysMask, today)
+                        }
+                        TodayHabitCard(h, hStreak.current, quickSeconds > 0 || pomo.isActive, accent, reduced) {
+                            scope.launch {
+                                when (h.category) {
+                                    Category.FOCUS_TIMER -> if (quickSeconds == 0L && !pomo.isActive) repo.focus(ctx, h)
+                                    Category.GOOD_APP -> ctx.packageManager.getLaunchIntentForPackage(h.targetPackageName.orEmpty())?.let { ctx.startActivity(it) }
+                                    else -> if (repo.dao.advance(h.id, null, dayStart(today))) {
+                                        view.pulse(Feedback.Confirm)
+                                        repo.syncWidgets()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    TextButton(replay) { Text("Replay intro & permissions", color = SecondaryText) }
+}
+
+@Composable
+private fun TodayHabitCard(
+    h: Habit,
+    streakDays: Int,
+    focusBusy: Boolean,
+    accent: Color,
+    reduced: Boolean,
+    onClick: () -> Unit
+) {
+    val color = habitColor(h.colorIndex)
+    val checkScale by animateFloatAsState(if (h.isCompletedToday && !reduced) 1.03f else 1f, motion, label = "doneScale")
+    val borderColor by animateColorAsState(
+        if (h.isCompletedToday) color.copy(alpha = 0.35f) else Color(0xFF1C1C21),
+        if (reduced) snap() else tween(220),
+        label = "doneBorder"
+    )
+    Panel(border = BorderStroke(1.dp, borderColor)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .scale(checkScale)
+                .clickable(enabled = !h.isCompletedToday && !(h.category == Category.FOCUS_TIMER && focusBusy)) { onClick() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HabitIconBadge(habitIcon(h.iconKey), color, h.isCompletedToday)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(h.title, fontSize = 17.sp, color = if (h.isCompletedToday) SecondaryText else Primary)
+                if (streakDays > 0 || h.daysMask != ALL_DAYS_MASK) {
+                    Text(
+                        buildString {
+                            if (streakDays > 0) append("${streakDays}d streak")
+                            if (streakDays > 0 && h.daysMask != ALL_DAYS_MASK) append(" · ")
+                            if (h.daysMask != ALL_DAYS_MASK) append(formatDays(h.daysMask))
+                        },
+                        color = if (streakDays > 0) color else Muted,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    when {
+                        h.isCompletedToday -> "Completed  ✓"
+                        h.category == Category.FOCUS_TIMER -> "${h.targetValue}m  ▶"
+                        else -> "${h.currentValue} / ${h.targetValue}" + if (h.category == Category.GOOD_APP) "m" else "  ◯"
+                    },
+                    style = Counter,
+                    color = if (h.isCompletedToday) color else Primary
+                )
+                Badge(
+                    if (h.ruleGroupId != null) "Group" else "+${h.rewardMinutes}m",
+                    if (h.isCompletedToday) Muted else accent
+                )
+            }
+        }
+        if (h.category == Category.GOOD_APP || (h.targetValue > 1 && h.category != Category.FOCUS_TIMER)) {
+            LinearProgressIndicator(
+                progress = { (h.currentValue.toFloat() / h.targetValue.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                color = color,
+                trackColor = Color(0xFF202025)
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>,prefs:Preferences) {
+fun Habits(
+    repo: Repository,
+    habits: List<Habit>,
+    completions: List<HabitCompletion>,
+    targets: List<Target>,
+    prefs: Preferences,
+    today: LocalDate
+) {
+    val accent = LocalAccent.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Habit?>(null) }
+    var inspecting by remember { mutableStateOf<Habit?>(null) }
     var remove by remember { mutableStateOf<Habit?>(null) }
-    val scope=rememberCoroutineScope()
-    Choices(listOf("All")+sources,filter) { filter=it }
-    val grouped=habits.filter { it.ruleGroupId!=null }
-    Panel {
-        Text("Daily group",fontWeight=FontWeight.Bold)
-        if(grouped.size<2) {
-            Text(if(grouped.isEmpty()) "Pair two habits to earn a shared 15m pass."
-                else "Add one more habit to activate your group.",color=Color.LightGray)
-            Text("Choose “Count toward daily group” when adding a habit.",color=Muted,fontSize=13.sp)
-        } else {
-            Text("Complete any 2 of ${grouped.size} goals to bank one 15m pass.",color=Color.LightGray)
-            Badge("${grouped.count { it.isCompletedToday }} completed")
+    var reordering by rememberSaveable { mutableStateOf(false) }
+
+    val datesByHabit = remember(completions) {
+        completions.mapNotNull { c -> parseDateKey(c.dateKey)?.let { c.habitId to it } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, list) -> list.toSet() }
+    }
+
+    Choices(listOf("All") + sources, filter, accent) {
+        filter = it
+        if (it != 0) reordering = false
+    }
+
+    val grouped = habits.filter { it.ruleGroupId != null }
+    if (!reordering) {
+        Panel {
+            Text("Daily group", fontWeight = FontWeight.Bold)
+            if (grouped.size < 2) {
+                Text(
+                    if (grouped.isEmpty()) "Pair two habits to earn a shared 15m pass."
+                    else "Add one more habit to activate your group.",
+                    color = SecondaryText
+                )
+                Text("Choose “Count toward daily group” when adding a habit.", color = Muted, fontSize = 13.sp)
+            } else {
+                Text("Complete any 2 of ${grouped.size} goals to bank one 15m pass.", color = SecondaryText)
+                Badge("${grouped.count { it.isCompletedToday }} completed", accent)
+            }
         }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) { Button({editing=null;sheet=true}) { Text("＋ Habit") } }
-    habits.filter { filter==0 || it.category.ordinal==filter-1 }.forEach { h ->
-        Panel {
-            Text(h.title,fontSize=18.sp)
-            Text("${sources[h.category.ordinal]}  ·  Target ${h.targetValue}",color=Color.LightGray)
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Badge(if(h.ruleGroupId==null) "+${h.rewardMinutes}m Pass" else "Daily group")
-                Spacer(Modifier.weight(1f))
-                if(prefs.number("focus")==h.id && prefs.number("end")>0) Badge("In focus",Amber)
-                else {
-                    TextButton({editing=h;sheet=true}) { Text("Edit") }
-                    TextButton({remove=h}) { Text("Remove",color=Coral) }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        if (filter == 0 && habits.size >= 2) {
+            OutlinedButton(
+                onClick = { view.pulse(Feedback.Tick); reordering = !reordering },
+                border = if (reordering) BorderStroke(1.dp, accent) else HairlineStrong
+            ) {
+                Text(if (reordering) "Done" else "Reorder", color = if (reordering) accent else Primary)
+            }
+        }
+        if (!reordering) {
+            Button(
+                { editing = null; sheet = true },
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+            ) { Text("＋ Habit") }
+        }
+    }
+
+    if (reordering) {
+        val draft = remember { mutableStateListOf<Habit>() }
+        var draggingId by remember { mutableStateOf<Long?>(null) }
+        var dragOffsetY by remember { mutableFloatStateOf(0f) }
+        val rowHeightPx = with(LocalDensity.current) { 78.dp.toPx() }
+        LaunchedEffect(habits, draggingId) {
+            if (draggingId == null) {
+                draft.clear()
+                draft.addAll(habits)
+            }
+        }
+
+        fun persistOrder() {
+            val ids = draft.map { it.id }
+            scope.launch {
+                repo.dao.reorder(ids)
+                repo.syncWidgets()
+            }
+        }
+        fun swap(from: Int, to: Int) {
+            if (from !in draft.indices || to !in draft.indices || from == to) return
+            val item = draft.removeAt(from)
+            draft.add(to, item)
+            view.pulse(Feedback.Tick)
+        }
+
+        Text("Drag a handle or use the arrows to set your daily order.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+        draft.forEachIndexed { index, h ->
+            key(h.id) {
+                val color = habitColor(h.colorIndex)
+                val isDragging = draggingId == h.id
+                Panel(
+                    modifier = Modifier.graphicsLayer {
+                        translationY = if (isDragging) dragOffsetY else 0f
+                        shadowElevation = if (isDragging) 12f else 0f
+                    },
+                    border = if (isDragging) BorderStroke(1.dp, color) else Hairline,
+                    color = if (isDragging) CardElevated else CardBlack
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(36.dp)
+                                .semantics { contentDescription = "Drag ${h.title}" }
+                                .pointerInput(h.id) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            draggingId = h.id
+                                            dragOffsetY = 0f
+                                            view.pulse(Feedback.Tick)
+                                        },
+                                        onDragEnd = {
+                                            draggingId = null
+                                            dragOffsetY = 0f
+                                            persistOrder()
+                                        },
+                                        onDragCancel = {
+                                            draggingId = null
+                                            dragOffsetY = 0f
+                                            draft.clear()
+                                            draft.addAll(habits)
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffsetY += dragAmount.y
+                                            val currentIdx = draft.indexOfFirst { it.id == h.id }
+                                            if (dragOffsetY > rowHeightPx && currentIdx < draft.lastIndex) {
+                                                swap(currentIdx, currentIdx + 1)
+                                                dragOffsetY -= rowHeightPx
+                                            } else if (dragOffsetY < -rowHeightPx && currentIdx > 0) {
+                                                swap(currentIdx, currentIdx - 1)
+                                                dragOffsetY += rowHeightPx
+                                            }
+                                        }
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Glyphs.Drag, null, Modifier.size(20.dp), tint = if (isDragging) color else Muted)
+                        }
+                        HabitIconBadge(habitIcon(h.iconKey), color, h.isCompletedToday, size = 34.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(h.title, fontSize = 16.sp, maxLines = 1)
+                            Text(formatDays(h.daysMask), fontSize = 12.sp, color = Muted)
+                        }
+                        IconButton(
+                            onClick = { swap(index, index - 1); persistOrder() },
+                            enabled = index > 0,
+                            modifier = Modifier.size(36.dp).semantics { contentDescription = "Move ${h.title} up" }
+                        ) { Icon(Glyphs.ArrowUp, null, Modifier.size(18.dp), tint = if (index > 0) Primary else Untyped) }
+                        IconButton(
+                            onClick = { swap(index, index + 1); persistOrder() },
+                            enabled = index < draft.lastIndex,
+                            modifier = Modifier.size(36.dp).semantics { contentDescription = "Move ${h.title} down" }
+                        ) { Icon(Glyphs.ArrowDown, null, Modifier.size(18.dp), tint = if (index < draft.lastIndex) Primary else Untyped) }
+                    }
+                }
+            }
+        }
+    } else {
+        habits.filter { filter == 0 || it.category.ordinal == filter - 1 }.forEach { h ->
+            key(h.id) {
+                val color = habitColor(h.colorIndex)
+                val streak = remember(datesByHabit, h.id, h.daysMask, today) {
+                    computeHabitStreak(datesByHabit[h.id].orEmpty(), h.daysMask, today)
+                }
+                Panel {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { inspecting = h },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        HabitIconBadge(habitIcon(h.iconKey), color, h.isCompletedToday)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(h.title, fontSize = 18.sp)
+                            Text("${sources[h.category.ordinal]}  ·  Target ${h.targetValue}", color = SecondaryText, fontSize = 13.sp)
+                        }
+                        if (streak.current > 0) {
+                            Badge("${streak.current}d", color)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Badge(if (h.ruleGroupId == null) "+${h.rewardMinutes}m Pass" else "Daily group", accent)
+                        if (h.daysMask != ALL_DAYS_MASK) {
+                            Badge(formatDays(h.daysMask), SecondaryText)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (prefs.number("focus") == h.id && prefs.number("end") > 0) {
+                            Badge("In focus", Amber)
+                        } else {
+                            TextButton({ editing = h; sheet = true }) { Text("Edit", color = accent) }
+                            TextButton({ remove = h }) { Text("Remove", color = Coral) }
+                        }
+                    }
                 }
             }
         }
     }
-    remove?.let { h -> AlertDialog(onDismissRequest={remove=null},title={Text("Remove ${h.title}?")},
-        confirmButton={TextButton({scope.launch { repo.dao.remove(h.id) };remove=null}) {Text("Remove")}},
-        dismissButton={TextButton({remove=null}) {Text("Cancel")}}) }
-    if(sheet) ModalBottomSheet({sheet=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=CardBlack) {
-        val original=editing
+
+    inspecting?.let { h ->
+        HabitDetailSheet(
+            habit = h,
+            completions = completions,
+            today = today,
+            onEdit = {
+                inspecting = null
+                editing = h
+                sheet = true
+            },
+            onClose = { inspecting = null }
+        )
+    }
+
+    remove?.let { h ->
+        AlertDialog(
+            onDismissRequest = { remove = null },
+            containerColor = CardBlack,
+            title = { Text("Remove ${h.title}?") },
+            text = { Text("Past completion marks remain in your calendar.") },
+            confirmButton = {
+                TextButton({
+                    scope.launch {
+                        repo.dao.remove(h.id)
+                        repo.syncWidgets()
+                    }
+                    remove = null
+                }) { Text("Remove", color = Coral) }
+            },
+            dismissButton = { TextButton({ remove = null }) { Text("Cancel", color = Primary) } }
+        )
+    }
+
+    if (sheet) ModalBottomSheet(
+        { sheet = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = CardBlack
+    ) {
+        val original = editing
         var source by remember { mutableIntStateOf(original?.category?.ordinal ?: -1) }
         var title by remember { mutableStateOf(original?.title.orEmpty()) }
         var target by remember { mutableIntStateOf(original?.targetValue ?: 1) }
-        var reward by remember { mutableIntStateOf(listOf(10,15,30).indexOf(original?.rewardMinutes ?: 15).coerceAtLeast(0)) }
-        var pkg by remember { mutableStateOf(targets.find { it.pkg==original?.targetPackageName }) }
-        var group by remember { mutableStateOf(original?.ruleGroupId!=null) }
-        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(if(source<0) "Choose a source" else sources[source],fontSize=24.sp)
-            if(source<0) sources.indices.chunked(2).forEach { pair ->
-                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { i -> OutlinedButton({source=i;target=if(i==0) 25 else if(i==1) 20 else 1},Modifier.weight(1f).height(68.dp)) {Text(sources[i])} }
+        var reward by remember { mutableIntStateOf(listOf(10, 15, 30).indexOf(original?.rewardMinutes ?: 15).coerceAtLeast(0)) }
+        var pkg by remember { mutableStateOf(targets.find { it.pkg == original?.targetPackageName }) }
+        var group by remember { mutableStateOf(original?.ruleGroupId != null) }
+        var iconKey by remember { mutableStateOf(original?.iconKey ?: "check") }
+        var colorIndex by remember { mutableIntStateOf(original?.colorIndex ?: 0) }
+        var daysMask by remember { mutableIntStateOf(original?.daysMask ?: ALL_DAYS_MASK) }
+        val chosenColor = habitColor(colorIndex)
+
+        Column(
+            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(if (source < 0) "Choose a source" else sources[source], fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            if (source < 0) sources.indices.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { i ->
+                        OutlinedButton(
+                            {
+                                source = i
+                                target = if (i == 0) 25 else if (i == 1) 20 else 1
+                                iconKey = when (i) { 0 -> "timer"; 1 -> "book"; 2 -> "heart"; 3 -> "code"; else -> "check" }
+                            },
+                            Modifier.weight(1f).height(68.dp),
+                            border = HairlineStrong
+                        ) { Text(sources[i], color = Primary) }
+                    }
                 }
             } else {
-                if(source==1 && original==null) {
+                if (source == 1 && original == null) {
                     var query by remember { mutableStateOf("") }
-                    val search=remember(targets) { AppSearch(targets) }
-                    val matches=remember(search,query) { search.matches(query) }
-                    val focus=LocalFocusManager.current
-                    OutlinedTextField(query,{query=it.take(100);pkg=null},label={Text(pkg?.label ?: "Find an app")},singleLine=true,
-                        trailingIcon={if(query.isNotEmpty()) TextButton({query=""}) {Text("Clear")}})
-                    if(query.isNotBlank() && matches.isEmpty()) Text("No close matches. Try fewer letters.",color=Color.LightGray)
-                    if(pkg==null) matches.take(5).forEach { t ->
-                        TextButton({pkg=t;title=t.label;query="";focus.clearFocus()}) {Text(t.label)}
+                    val search = remember(targets) { AppSearch(targets) }
+                    val matches = remember(search, query) { search.matches(query) }
+                    val focus = LocalFocusManager.current
+                    OutlinedTextField(
+                        query, { query = it.take(100); pkg = null },
+                        label = { Text(pkg?.label ?: "Find an app") }, singleLine = true,
+                        trailingIcon = { if (query.isNotEmpty()) TextButton({ query = "" }) { Text("Clear") } },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (query.isNotBlank() && matches.isEmpty()) Text("No close matches. Try fewer letters.", color = SecondaryText)
+                    if (pkg == null) matches.take(5).forEach { t ->
+                        TextButton({ pkg = t; title = t.label; query = ""; focus.clearFocus() }) { Text(t.label, color = Primary) }
                     }
                 }
-                if(source>=2) Text("Manual check-in",color=Muted)
-                OutlinedTextField(title,{title=it.take(45)},label={Text("Habit name")},singleLine=true)
-                val minimum=(original?.currentValue ?: 0)+1
-                if(original?.isCompletedToday==true) Text("Today’s reward is settled. Change the target or reward tomorrow.",color=Muted)
-                else {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    OutlinedButton({target=(target-1).coerceAtLeast(minimum)}) {Text("−")}
-                    Text("  $target "+(if(source<2) "min" else "times")+"  ",style=Counter)
-                    OutlinedButton({target=(target+1).coerceAtMost(240)}) {Text("+")}
-                }
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Checkbox(group,{group=it});Text("Count toward daily group")
-                }
-                if(!group) Choices(listOf("10m pass","15m pass","30m pass"),reward) { reward=it }
-                }
-                Button({
-                    val h=Habit(title=title.trim(),category=Category.entries[source],targetValue=target,
-                        targetPackageName=if(source==1) pkg?.pkg else null,rewardMinutes=if(group) 15 else listOf(10,15,30)[reward],
-                        ruleGroupId=if(group) 1L else null)
-                    scope.launch {
-                        if(original==null) repo.dao.save(h)
-                        else repo.dao.edit(original.id,h)
+                if (source >= 2) Text("Manual check-in", color = Muted)
+                OutlinedTextField(title, { title = it.take(45) }, label = { Text("Habit name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                // Icon picker
+                Text("Icon", color = Muted, fontSize = 12.sp)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    habitIconOptions.forEach { opt ->
+                        val selected = opt.key == iconKey
+                        Box(
+                            Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) chosenColor.copy(alpha = 0.18f) else CardElevated)
+                                .border(1.dp, if (selected) chosenColor else Color(0xFF23232B), RoundedCornerShape(12.dp))
+                                .semantics { contentDescription = opt.label }
+                                .clickable { view.pulse(Feedback.Tick); iconKey = opt.key },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(opt.icon, null, Modifier.size(20.dp), tint = if (selected) chosenColor else SecondaryText)
+                        }
                     }
-                    sheet=false
-                },Modifier.fillMaxWidth(),enabled=title.isNotBlank() && (source!=1 || pkg!=null || original!=null)) { Text("Save habit") }
-                TextButton({if(original!=null) sheet=false else {source=-1;pkg=null;title=""}}) { Text(if(original==null) "Back" else "Cancel") }
+                }
+
+                // Color picker
+                Text("Color", color = Muted, fontSize = 12.sp)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    habitColorOptions.forEachIndexed { idx, opt ->
+                        val selected = idx == colorIndex
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(opt.color.copy(alpha = if (selected) 1f else 0.72f))
+                                .border(if (selected) 2.5.dp else 0.dp, Primary, CircleShape)
+                                .semantics { contentDescription = opt.name }
+                                .clickable { view.pulse(Feedback.Tick); colorIndex = idx },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (selected) Icon(Glyphs.Check, null, Modifier.size(16.dp), tint = Color.Black)
+                        }
+                    }
+                }
+
+                // Weekday schedule
+                Text("Schedule", color = Muted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    dayInitials.forEachIndexed { i, ch ->
+                        val bit = 1 shl i
+                        val on = (daysMask and bit) != 0
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(if (on) chosenColor.copy(alpha = 0.18f) else CardElevated)
+                                .border(1.dp, if (on) chosenColor else Color(0xFF23232B), CircleShape)
+                                .semantics { contentDescription = dayNames[i] }
+                                .clickable {
+                                    view.pulse(Feedback.Tick)
+                                    val next = daysMask xor bit
+                                    if (next != 0) daysMask = next
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(ch, color = if (on) chosenColor else Muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Every day" to ALL_DAYS_MASK, "Weekdays" to WEEKDAYS_MASK, "Weekends" to WEEKENDS_MASK).forEach { (label, mask) ->
+                        Badge(label, if (daysMask == mask) chosenColor else SecondaryText) { daysMask = mask }
+                    }
+                }
+
+                val minimum = (original?.currentValue ?: 0) + 1
+                if (original?.isCompletedToday == true) {
+                    Text("Today’s reward is settled. Target and reward unlock tomorrow.", color = Muted, fontSize = 12.sp)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton({ target = (target - 1).coerceAtLeast(minimum) }, border = HairlineStrong) { Text("−") }
+                        Text("  $target " + (if (source < 2) "min" else "times") + "  ", style = Counter)
+                        OutlinedButton({ target = (target + 1).coerceAtMost(240) }, border = HairlineStrong) { Text("+") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(group, { group = it })
+                        Text("Count toward daily group")
+                    }
+                    if (!group) Choices(listOf("10m pass", "15m pass", "30m pass"), reward, chosenColor) { reward = it }
+                }
+
+                Button(
+                    {
+                        val h = Habit(
+                            title = title.trim(),
+                            category = Category.entries[source],
+                            targetValue = target,
+                            targetPackageName = if (source == 1) pkg?.pkg else null,
+                            rewardMinutes = if (group) 15 else listOf(10, 15, 30)[reward],
+                            ruleGroupId = if (group) 1L else null,
+                            iconKey = iconKey,
+                            colorIndex = colorIndex,
+                            daysMask = daysMask
+                        )
+                        scope.launch {
+                            if (original == null) repo.dao.create(h)
+                            else repo.dao.edit(original.id, h)
+                            repo.syncWidgets()
+                        }
+                        sheet = false
+                    },
+                    Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    enabled = title.isNotBlank() && daysMask != 0 && (source != 1 || pkg != null || original != null),
+                    colors = ButtonDefaults.buttonColors(containerColor = chosenColor, contentColor = Color.Black)
+                ) { Text("Save habit", fontWeight = FontWeight.Bold) }
+                TextButton({ if (original != null) sheet = false else { source = -1; pkg = null; title = "" } }) {
+                    Text(if (original == null) "Back" else "Cancel", color = SecondaryText)
+                }
             }
         }
     }

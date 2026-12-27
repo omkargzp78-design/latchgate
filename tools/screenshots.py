@@ -109,9 +109,12 @@ try:
     tap("＋ Habit")
     tap("Manual")
     edit_name()
+    reveal("Save habit")
     tap("Save habit")
     tap("Edit")
+    reveal("10m pass")
     tap("10m pass")
+    reveal("Save habit")
     tap("Save habit")
     check_text("+10m Pass")
     capture("habits")
@@ -190,6 +193,9 @@ try:
     tap("5m")
     time.sleep(3)
     assert b"ty=APPLICATION_OVERLAY" in adb("shell","dumpsys","window","windows")
+    widgets = adb("shell", "dumpsys", "appwidget").decode()
+    assert "com.omkar.latchgate/.ProgressWidget" in widgets, "ProgressWidget not registered"
+    assert "com.omkar.latchgate/.ChecklistWidget" in widgets, "ChecklistWidget not registered"
     adb("shell","input","keyevent","KEYCODE_HOME")
     time.sleep(3)
     assert not any(n.get("package")==pkg for n in nodes_now())

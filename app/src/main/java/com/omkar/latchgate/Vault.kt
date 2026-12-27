@@ -15,6 +15,7 @@ import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
@@ -45,7 +46,7 @@ private class VaultSerializer(private val aead: Aead) : Serializer<Vault> {
         try {
             require(bytes.size >= 34)
             return Vault(bytes.copyOfRange(0, 32), Preferences(bytes[32].toInt() == 1, bytes[33].toInt() == 1,
-                if (bytes.size > 34) String(bytes,34,bytes.size-34,Charsets.UTF_8) else "{}"))
+                if (bytes.size > 34) String(bytes, 34, bytes.size - 34, Charsets.UTF_8) else "{}"))
         } finally { bytes.fill(0) }
     }
 
@@ -59,11 +60,19 @@ private class VaultSerializer(private val aead: Aead) : Serializer<Vault> {
     }
 }
 
-class Repository private constructor(private val vault: DataStore<Vault>, val dao: GateDao) {
+class Repository private constructor(
+    private val app: Application,
+    private val vault: DataStore<Vault>,
+    val dao: GateDao
+) {
     val preferences = vault.data.map { it.preferences }
 
     suspend fun update(change: (Preferences) -> Preferences) {
         vault.updateData { it.copy(preferences = change(it.preferences)) }
+    }
+
+    fun syncWidgets() {
+        WidgetUpdater.refresh(app)
     }
 
     companion object {
@@ -79,9 +88,17 @@ class Repository private constructor(private val vault: DataStore<Vault>, val da
             }
             System.loadLibrary("sqlcipher")
             val database = Room.databaseBuilder(app, GateDatabase::class.java, "gate.db")
-                .openHelperFactory(SupportOpenHelperFactory(state.key.copyOf())).build()
+                .addMigrations(MIGRATION_1_2)
+                .openHelperFactory(SupportOpenHelperFactory(state.key.copyOf()))
+                .build()
             database.openHelper.writableDatabase
-            return Repository(store, database.dao())
+            val repo = Repository(app, store, database.dao())
+            // One-time import of verifiable historical completions (zero fabricated history).
+            if (!repo.preferences.first().on("beta5Backfill")) {
+                repo.dao.backfillVerifiedCompletions()
+                repo.update { it.set("beta5Backfill", true) }
+            }
+            return repo
         }
     }
 }

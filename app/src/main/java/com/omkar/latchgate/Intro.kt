@@ -25,9 +25,7 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.*
 
-private val sky = Color(0xFF38BDF8)
-private val violet = Color(0xFFA855F7)
-private val palette = listOf(Mint, sky, violet, Amber)
+private val palette = listOf(Mint, Sky, Violet, Amber)
 private val pages = listOf(
     Triple(Glyphs.TaskAlt, "Earn Your Scroll", "Finish daily habits to bank timed passes for the apps you choose."),
     Triple(Glyphs.Keyboard, "Type Before You Drift", "Type a sentence or take a three-second pause. You can always turn shields off."),
@@ -87,7 +85,7 @@ fun Intro(done: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 pages.indices.forEach {
                     val selected = it == pager.currentPage
-                    Spacer(Modifier.size(if (selected) 22.dp else 7.dp, 7.dp).background(if (selected) Mint else Muted, CircleShape))
+                    Spacer(Modifier.size(if (selected) 22.dp else 7.dp, 7.dp).background(if (selected) LocalAccent.current else Muted, CircleShape))
                 }
             }
             val last = pager.currentPage == pages.lastIndex
