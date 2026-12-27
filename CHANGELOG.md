@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.0-beta.3](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.3)
+
+Android version code 3.
+
+- Tap your pass balance to see the wallet, active timers and transaction history.
+- Set Quick Focus to 1–120 minutes. The last started duration becomes the default.
+- Edit goals while keeping progress and existing rewards. Empty groups show setup instructions.
+- Improve sentence keyboard timing, exit button positioning and dark-screen contrast.
+
 ## [1.0.0-beta.2](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.2)
 
 Android version code 2.

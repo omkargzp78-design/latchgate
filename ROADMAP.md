@@ -2,14 +2,10 @@
 
 These are development priorities. The [changelog](CHANGELOG.md) lists what has shipped.
 
-## Next beta
+## Next checks
 
-- Keep the sentence test exit button above Android navigation controls. Verify three-button and gesture navigation with the keyboard both open and closed.
-- Replace the empty group counter with a setup prompt until two goals exist.
-
-- Test gate dismissal, keyboard handling, session expiry and short-video detection across Android versions.
-- Improve text contrast, touch targets, screen reader labels and progress animations.
-- Add habit editing, reordering and a pass wallet with transaction history.
+- Validate overlay keyboard focus on physical devices, session expiry and short-video detection across Android versions.
+- Review screen reader labels, landscape layouts and large font settings.
 
 ## Planned
 

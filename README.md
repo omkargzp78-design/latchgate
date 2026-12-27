@@ -8,7 +8,7 @@ Android 9+ · Local storage · No account required
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7452ff) ![Compose](https://img.shields.io/badge/Jetpack-Compose-38bdf8) ![OLED](https://img.shields.io/badge/OLED-000000-black) ![Offline](https://img.shields.io/badge/Internet_permission-none-22c55e) ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.2/LatchGate-v1.0.0-beta.2.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.2) · [Changelog](CHANGELOG.md)
+[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.3/LatchGate-v1.0.0-beta.3.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.3) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -31,8 +31,8 @@ In Shields or Good Apps, try `clac` for Calculator or `yt` for YouTube. Suggesti
 Use the signed APK on Android 9 or later. A previous debug install uses a different signature. Uninstalling it erases its local data. Keep the same release signing key for updates.
 
 1. Open LatchGate and swipe through the introduction. All special access is optional. Replay the permission setup from Today.
-2. Use **Habits → + Habit** to choose a timer, usage goal or manual check-in. Health and Dev / NFC are manual categories. Complete a goal for a 10, 15 or 30 minute pass. A daily group awards one 15 minute pass for two completed goals.
-3. In **Today**, expand quick focus for a 25 minute session, or tap a habit. A timer continues across app restarts. A delayed background reward is reconciled on return. The streak counts days with a reward.
+2. Use **Habits → + Habit** to choose a timer, usage goal or manual check-in. Health and Dev / NFC are manual categories. Complete a goal for a 10, 15 or 30 minute pass. Edit a habit to change its name, target, reward or group. After completion, only the name can change until tomorrow. A daily group awards one 15 minute pass for two completed goals.
+3. In **Today**, expand quick focus for a 25 minute session, or tap a habit. Choose a preset or adjust Quick Focus from 1 to 120 minutes. Tap the pass balance to review available minutes, active sessions and recent transactions. A timer continues across app restarts. A delayed background reward is reconciled on return. The streak counts days with a reward.
 4. In **Shields**, try the sentence test. Tap a tier to set Habit + Gate, Sentence Only, 3s Bump or Free. Tap Social or Excluded to change tracking. WhatsApp and WhatsApp Business start excluded. The default dialer and system apps stay outside the gate list.
 5. Grant Usage access for foreground events and app goals. Display over other apps enables gates. Turn on App monitoring in Shields and allow notifications to see the countdown and Stop action. Pause suspends gates. Stop monitoring to end the foreground service.
 6. Optional Accessibility detects selected short-video views and presses Back. Enable individual feeds separately. Disable the service in Android settings whenever you want. Detection is best effort and depends on the installed app version.
@@ -42,7 +42,7 @@ Use the signed APK on Android 9 or later. A previous debug install uses a differ
 
 Spend the shortest available pass, or type for five minutes when the bank is empty. The typing gate checks each character and highlights mistakes. Choose live stats, reality check, mild self-roast or your own wording. Smart escalation changes the first two sentence-app attempts to a three-second pause and adds another sentence after five attempts. A speed bump offers 5, 10 or 15 minutes. The session-end prompt lets you leave or choose another session.
 
-**Beta limitation** — The sentence test’s exit button can overlap Android’s three-button navigation bar. Use Android Back to dismiss the test if needed.
+The sentence preview uses the same screen layout as the app and requests keyboard focus when its input is ready. Tap the sentence to reopen the keyboard.
 
 ## Local data and privacy
 

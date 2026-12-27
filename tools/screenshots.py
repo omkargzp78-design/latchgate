@@ -48,10 +48,27 @@ def tap(text):
     raise RuntimeError("Missing control " + text)
 
 
+def check_text(text):
+    time.sleep(1)
+    assert any(n.get("text") == text for n in nodes_now()), text
+
+
+def edit_name():
+    time.sleep(1)
+    node = next(n for n in nodes_now() if n.get("class") == "android.widget.EditText" and n.get("package") == pkg)
+    x,y,r,b = map(int, re.findall(r"\d+", node.get("bounds")))
+    adb("shell", "input", "tap", str((x+r)//2), str((y+b)//2))
+    time.sleep(1)
+    adb("shell", "input", "text", "Reading")
+    time.sleep(1)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+
+
 try:
     adb("install", str(next(pathlib.Path(".").glob("*.apk"))))
     adb("shell", "wm", "size", "1080x2400")
     adb("shell", "wm", "density", "420")
+    adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
     time.sleep(15)
     nodes_now()
     adb("shell", "am", "start", "-W", "-n", pkg + "/.MainActivity")
@@ -59,8 +76,30 @@ try:
     capture("intro")
     tap("Skip")
     tap("Continue to Today")
+    tap("Habits")
+    check_text("Pair two habits to earn a shared 15m pass.")
+    tap("＋ Habit")
+    tap("Manual")
+    edit_name()
+    tap("Save habit")
+    tap("Edit")
+    tap("10m pass")
+    tap("Save habit")
+    check_text("+10m Pass")
+    capture("habits")
+    tap("Today")
+    tap("Reading")
+    check_text("1 Pass • 10m")
     capture("today")
-    for page in ["Habits", "Insights", "Shields"]:
+    tap("1 Pass • 10m")
+    check_text("10 min available")
+    capture("wallet")
+    tap("Done")
+    tap("◷   Start 25m Focus")
+    tap("15m")
+    check_text("15 min")
+    capture("focus")
+    for page in ["Insights", "Shields"]:
         tap(page)
         capture(page.lower())
     for _ in range(5):
@@ -84,7 +123,14 @@ try:
     tap("Test")
     time.sleep(1)
     capture("sentence_gate")
+    assert b"mInputShown=true" in adb("shell", "dumpsys", "input_method")
+    adb("shell", "input", "text", "I%s")
+    check_text("1 / 25 words")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    capture("gate_without_keyboard")
+    tap("Exit test")
+    check_text("Shields")
 except Exception:
     print(adb("logcat", "-b", "crash", "-d").decode()[-5000:])
     raise
