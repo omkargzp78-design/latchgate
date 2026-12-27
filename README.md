@@ -16,19 +16,19 @@ Android 9+ · Local storage · No account required
 
 | Welcome | Today | Habits | Shields | Insights |
 | :---: | :---: | :---: | :---: | :---: |
-| [![Intro](docs/screenshots/beta-3/intro.png)](docs/screenshots/beta-3/intro.png) | [![Today](docs/screenshots/beta-3/today.png)](docs/screenshots/beta-3/today.png) | [![Habit groups](docs/screenshots/beta-3/habits.png)](docs/screenshots/beta-3/habits.png) | [![Shield settings](docs/screenshots/beta-3/shields.png)](docs/screenshots/beta-3/shields.png) | [![Daily insights](docs/screenshots/beta-3/insights.png)](docs/screenshots/beta-3/insights.png) |
+| [![Intro](docs/screenshots/beta-4/intro.png)](docs/screenshots/beta-4/intro.png) | [![Today](docs/screenshots/beta-4/today.png)](docs/screenshots/beta-4/today.png) | [![Habit groups](docs/screenshots/beta-4/habits.png)](docs/screenshots/beta-4/habits.png) | [![Shield settings](docs/screenshots/beta-4/shields.png)](docs/screenshots/beta-4/shields.png) | [![Daily insights](docs/screenshots/beta-4/insights.png)](docs/screenshots/beta-4/insights.png) |
 
 | Quick Focus | Pass wallet | Typing gate | Keyboard closed |
 | :---: | :---: | :---: | :---: |
-| ![Focus presets](docs/screenshots/beta-3/focus.png) | ![Pass wallet](docs/screenshots/beta-3/wallet.png) | ![Sentence test](docs/screenshots/beta-3/sentence_gate.png) | ![Exit button above navigation](docs/screenshots/beta-3/gate_without_keyboard.png) |
+| ![Focus presets](docs/screenshots/beta-4/focus.png) | ![Pass wallet](docs/screenshots/beta-4/wallet.png) | ![Sentence test](docs/screenshots/beta-4/sentence_gate.png) | ![Exit button above navigation](docs/screenshots/beta-4/gate_without_keyboard.png) |
 
-Captured from the [signed Beta 3 APK on Android 15](https://github.com/omkargzp78-design/latchgate/actions/runs/52162547385) using a sample Reading habit on a clean emulator.
+Captured from the [signed Beta 4 APK on Android 15](https://github.com/omkargzp78-design/latchgate/actions/runs/52165069396) using a sample Reading habit on a clean emulator.
 
 ## Find an app quickly
 
 In Shields or Good Apps, try `clac` for Calculator or `yt` for YouTube. Suggestions update as you type, entirely on your phone. Tap a name in Shields to choose its tier.
 
-<img src="docs/screenshots/beta-3/search.png" width="250" alt="Beta 3 suggests Clock while the search field contains clok">
+<img src="docs/screenshots/beta-4/search.png" width="250" alt="Beta 4 suggests Clock while the search field contains clok">
 
 ## Install the Android beta
 
@@ -43,6 +43,10 @@ Use the signed APK on Android 9 or later. A previous debug install uses a differ
 7. In **Insights**, compare today with a seven-day average. Scrub the chart to inspect social taps and short-form catches by hour. The win rate compares explicit bailouts with explicit entries on socially tracked gates.
 
 ## Make a routine
+
+| Schedules | Morning routine | Screen time | Settings |
+| :---: | :---: | :---: | :---: |
+| ![Schedules](docs/screenshots/beta-4/schedules.png) | ![Routine editor](docs/screenshots/beta-4/routine_editor.png) | ![Screen time](docs/screenshots/beta-4/screen_time.png) | ![Settings](docs/screenshots/beta-4/settings.png) |
 
 In **Shields → Schedules**, choose Study, Bedtime, Morning or Weekend. Set the start and end, select weekdays and apps, then choose a gate. Overnight schedules use the weekday when they start. The first matching schedule wins. Outside those hours the app’s regular rule applies. Master Pause still wins over every schedule.
 

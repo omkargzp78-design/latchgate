@@ -30,8 +30,8 @@ The workflow builds an unsigned artifact on manual requests. Tag builds use GitH
 - Test a harmless app in all four tiers, keyboard appearance, typos, paste, bailout, expiry and session renewal. Check Home, default phone, settings, system UI, installer, screen lock and emergency access remain available.
 - Toggle Pause and stop monitoring. Check notification permissions and Android background restrictions. Verify the watchdog with rapid service restarts.
 - Verify current short-form view IDs on each target version. Test regular video and chat views for false positives. Check social defaults, excluded apps and chart totals.
-- Refresh the gallery from the published APK. The Beta 3 gallery uses Android 15 emulator screenshots from a clean profile with a sample Reading goal. The original design mockups remain in the parent folder.
+- Refresh the gallery from the published APK. The Beta 4 gallery uses Android 15 emulator screenshots from a clean profile with a sample Reading goal. The original design mockups remain in the parent folder.
 
 ## Limits
 
-Beta 3 passed the emulator workflow. Physical-device regression and live accessibility checks remain pending. Usage history is device-dependent. Background work can be delayed. App inventory refreshes on return to the UI. The monitor snapshots eligible apps at service start, so restart monitoring after installing a new app. Health and Dev / NFC are manual. There is one daily group. Verify the accessibility disclosure and foreground-service declarations against distribution requirements before store submission.
+Beta 4 passed the emulator workflow. Physical-device regression and live accessibility checks remain pending. Usage history is device-dependent. Background work can be delayed. App inventory refreshes on return to the UI. The monitor snapshots eligible apps at service start, so restart monitoring after installing a new app. Health and Dev / NFC are manual. There is one daily group. Verify the accessibility disclosure and foreground-service declarations against distribution requirements before store submission.
