@@ -16,15 +16,19 @@ Android 9+ · Local storage · No account required
 
 | Welcome | Today | Habits | Shields | Insights |
 | :---: | :---: | :---: | :---: | :---: |
-| [![Intro](docs/screenshots/beta-1/intro.png)](docs/screenshots/beta-1/intro.png) | [![Today](docs/screenshots/beta-1/today.png)](docs/screenshots/beta-1/today.png) | [![Habit groups](docs/screenshots/beta-1/habits.png)](docs/screenshots/beta-1/habits.png) | [![Shield settings](docs/screenshots/beta-1/shields.png)](docs/screenshots/beta-1/shields.png) | [![Daily insights](docs/screenshots/beta-1/insights.png)](docs/screenshots/beta-1/insights.png) |
+| [![Intro](docs/screenshots/beta-3/intro.png)](docs/screenshots/beta-3/intro.png) | [![Today](docs/screenshots/beta-3/today.png)](docs/screenshots/beta-3/today.png) | [![Habit groups](docs/screenshots/beta-3/habits.png)](docs/screenshots/beta-3/habits.png) | [![Shield settings](docs/screenshots/beta-3/shields.png)](docs/screenshots/beta-3/shields.png) | [![Daily insights](docs/screenshots/beta-3/insights.png)](docs/screenshots/beta-3/insights.png) |
 
-Captured from the signed beta on a clean Android 15 emulator. Select any screenshot to open it at full size.
+| Quick Focus | Pass wallet | Typing gate | Keyboard closed |
+| :---: | :---: | :---: | :---: |
+| ![Focus presets](docs/screenshots/beta-3/focus.png) | ![Pass wallet](docs/screenshots/beta-3/wallet.png) | ![Sentence test](docs/screenshots/beta-3/sentence_gate.png) | ![Exit button above navigation](docs/screenshots/beta-3/gate_without_keyboard.png) |
+
+Captured from the [signed Beta 3 APK on Android 15](https://github.com/omkargzp78-design/latchgate/actions/runs/52162547385) using a sample Reading habit on a clean emulator.
 
 ## Find an app quickly
 
 In Shields or Good Apps, try `clac` for Calculator or `yt` for YouTube. Suggestions update as you type, entirely on your phone. Tap a name in Shields to choose its tier.
 
-<img src="docs/screenshots/beta-2/search.png" width="250" alt="Beta 2 suggests Clock while the search field contains clok">
+<img src="docs/screenshots/beta-3/search.png" width="250" alt="Beta 3 suggests Clock while the search field contains clok">
 
 ## Install the Android beta
 
