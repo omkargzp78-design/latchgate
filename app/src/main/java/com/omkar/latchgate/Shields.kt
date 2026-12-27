@@ -14,7 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -487,7 +487,7 @@ fun Insights(
             Modifier.fillMaxWidth().height(155.dp).pointerInput(Unit) {
                 detectTapGestures { pick(it.x, size.width) }
             }.pointerInput(Unit) {
-                detectDragGestures { change, _ -> pick(change.position.x, size.width) }
+                detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width) }
             }
         ) {
             val step = size.width / 24

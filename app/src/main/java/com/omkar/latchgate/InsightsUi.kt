@@ -3,7 +3,7 @@ package com.omkar.latchgate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -197,7 +197,8 @@ fun FocusInsightsCard(sessions: List<FocusSession>, today: LocalDate) {
                     selectedIdx = idx
                 }
             }.pointerInput(series.size) {
-                detectDragGestures { change, _ ->
+                // Horizontal-only drag so vertical scrolling passes smoothly to the parent column.
+                detectHorizontalDragGestures { change, _ ->
                     val idx = ((change.position.x / size.width) * series.size).toInt().coerceIn(0, series.lastIndex)
                     if (selectedIdx != idx) view.pulse(Feedback.Tick)
                     selectedIdx = idx

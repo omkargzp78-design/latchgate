@@ -69,7 +69,7 @@ def reveal(text):
         time.sleep(.7)
         if any(n.get("text")==text for n in nodes_now()):
             return
-        adb("shell", "input", "swipe", "700", "1750", "700", "950", "450")
+        adb("shell", "input", "swipe", "700", "1600", "700", "800", "450")
     raise RuntimeError("Could not scroll to " + text)
 
 
