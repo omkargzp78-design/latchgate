@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0-beta.2](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.2)
+
+Android version code 2.
+
+- Rank app names as you type in Shields and the Good Apps picker. Match initials, partial names and common spelling mistakes.
+- Tap a result name in Shields to edit its tier. Clear the query to reset the suggestions.
+
 ## [1.0.0-beta.1](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.1)
 
 First Android beta, version code 1.

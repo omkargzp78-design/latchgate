@@ -156,9 +156,14 @@ fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>) {
             } else {
                 if(source==1) {
                     var query by remember { mutableStateOf("") }
-                    OutlinedTextField(query,{query=it},label={Text(pkg?.label ?: "Find an app")})
-                    if(query.isNotEmpty() || pkg==null) targets.filter { it.label.contains(query,true) }.take(5).forEach { t ->
-                        TextButton({pkg=t;title=t.label;query=""}) {Text(t.label)}
+                    val search=remember(targets) { AppSearch(targets) }
+                    val matches=remember(search,query) { search.matches(query) }
+                    val focus=LocalFocusManager.current
+                    OutlinedTextField(query,{query=it.take(100);pkg=null},label={Text(pkg?.label ?: "Find an app")},singleLine=true,
+                        trailingIcon={if(query.isNotEmpty()) TextButton({query=""}) {Text("Clear")}})
+                    if(query.isNotBlank() && matches.isEmpty()) Text("No close matches. Try fewer letters.",color=Color.LightGray)
+                    if(pkg==null) matches.take(5).forEach { t ->
+                        TextButton({pkg=t;title=t.label;query="";focus.clearFocus()}) {Text(t.label)}
                     }
                 }
                 if(source>=2) Text("Manual check-in",color=Muted)

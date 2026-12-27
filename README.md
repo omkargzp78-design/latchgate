@@ -8,7 +8,7 @@ Android 9+ · Local storage · No account required
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7452ff) ![Compose](https://img.shields.io/badge/Jetpack-Compose-38bdf8) ![OLED](https://img.shields.io/badge/OLED-000000-black) ![Offline](https://img.shields.io/badge/Internet_permission-none-22c55e) ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.1/LatchGate-v1.0.0-beta.1.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.1) · [Changelog](CHANGELOG.md)
+[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.2/LatchGate-v1.0.0-beta.2.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.2) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -19,6 +19,10 @@ Android 9+ · Local storage · No account required
 | [![Intro](docs/screenshots/beta-1/intro.png)](docs/screenshots/beta-1/intro.png) | [![Today](docs/screenshots/beta-1/today.png)](docs/screenshots/beta-1/today.png) | [![Habit groups](docs/screenshots/beta-1/habits.png)](docs/screenshots/beta-1/habits.png) | [![Shield settings](docs/screenshots/beta-1/shields.png)](docs/screenshots/beta-1/shields.png) | [![Daily insights](docs/screenshots/beta-1/insights.png)](docs/screenshots/beta-1/insights.png) |
 
 Captured from the signed beta on a clean Android 15 emulator. Select any screenshot to open it at full size.
+
+## Find an app quickly
+
+In Shields or Good Apps, try `clac` for Calculator or `yt` for YouTube. Suggestions update as you type, entirely on your phone. Tap a name in Shields to choose its tier.
 
 ## Install the Android beta
 

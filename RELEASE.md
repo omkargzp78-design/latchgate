@@ -1,13 +1,13 @@
-# LatchGate v1.0 (Beta)
+# LatchGate v1.0 · Beta 2
 
-## Included
-- Daily habits, group rewards, focus sessions and timed passes.
-- App-specific sentence challenges, three-second pauses and optional short-video detection.
-- Daily and seven-day impulse metrics, with a 24-hour activity chart.
-- Local encrypted storage, no internet permission and no cloud backup.
+## Find apps faster
+- Type part of an app name in Shields or the Good Apps habit picker. Suggestions update on every keystroke.
+- Try `clac` for Calculator, `yt` for YouTube or `ig` for Instagram. Exact matches appear first.
+- Tap an app’s name in Shields to edit its tier. Clear resets the results and Done returns to the full screen.
+- Search stays on your phone and requires no additional permissions.
 
 ## Before installing
-Requires Android 9 or newer. A debug installation uses a different signing key. Removing it deletes its local data. Start with the in-app test under Shields. All special permissions are optional.
+Requires Android 9 or newer. Install the signed APK over the previous signed beta to keep your data. There is no need to uninstall Beta 1.
 
 ## Known limitations
-This build needs device testing. Android background limits may delay app detection or timer updates. Short-video view IDs vary across versions. Health and Dev / NFC goals use manual check-ins. Usage estimates and unlock counts depend on Android event history.
+Typo matching starts at three characters and allows one edit. Only eligible installed apps appear. The sentence test’s keyboard may require a tap and its exit button may overlap three-button navigation. Short-video detection varies by app version.

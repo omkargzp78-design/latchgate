@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -57,9 +58,19 @@ fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,
     fun set(key:String,value:Any) { scope.launch { repo.update { it.set(key,value) } } }
     var studio by rememberSaveable { mutableStateOf(false) }
     var test by remember { mutableStateOf<Challenge?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var searching by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    fun closeSearch() {
+        focus.clearFocus()
+        searching=false
+        query=""
+    }
+    androidx.activity.compose.BackHandler(enabled=searching) { closeSearch() }
     var edit by remember { mutableStateOf<Rule?>(null) }
     var limit by remember { mutableIntStateOf(12) }
+    Column(Modifier.imePadding()) {
+    if (!searching) {
     Panel {
         Text("Short-Form Doomscroll Guard",fontSize=18.sp)
         Text(when { p.paused -> "Paused"; active && shorts.keys.any { p.on(it) } -> "Auto-Exit Active"; else -> "Auto-Exit Off" },color=if(active && !p.paused) Mint else Muted)
@@ -114,15 +125,29 @@ fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,
         if(p.paused) Text("Master Pause is on.",color=Amber)
     }
     Text("APPS",color=Muted,modifier=Modifier.padding(vertical=8.dp))
-    OutlinedTextField(query,{query=it;limit=12},Modifier.fillMaxWidth(),placeholder={Text("Search apps")},singleLine=true)
-    val filtered=targets.filter { it.label.contains(query,true) }.map { t -> rules.find { it.packageName==t.pkg } ?: Rule(t.pkg,t.label) }
-        .sortedBy { it.frictionTier.ordinal }
+    }
+    Row(verticalAlignment=Alignment.CenterVertically) {
+        OutlinedTextField(query,{query=it.take(100);limit=12},
+            Modifier.weight(1f).onFocusChanged { if(it.isFocused) searching=true },
+            placeholder={Text("Search apps")},singleLine=true,
+            trailingIcon={ if(query.isNotEmpty()) TextButton({query="";limit=12}) {Text("Clear")} })
+        if(searching) TextButton({closeSearch()}) { Text("Done") }
+    }
+    val search=remember(targets) { AppSearch(targets) }
+    val filtered=remember(search,query,rules) {
+        val saved=rules.associateBy { it.packageName }
+        val results=search.matches(query).map { t ->
+            saved[t.pkg]?.copy(appName=t.label) ?: Rule(t.pkg,t.label)
+        }
+        if(query.isBlank()) results.sortedBy { it.frictionTier.ordinal } else results
+    }
+    if(query.isNotBlank() && filtered.isEmpty()) Text("No close matches. Try fewer letters.",Modifier.padding(12.dp),color=Color.LightGray)
     filtered.take(limit).forEach { r ->
         Panel {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 AppIcon(r.packageName)
                 Column(Modifier.weight(1f)) {
-                    Text(r.appName,fontSize=17.sp)
+                    Text(r.appName,Modifier.fillMaxWidth().clickable { focus.clearFocus();edit=r },fontSize=17.sp)
                     Badge(if(r.isSocialTracked) "Social" else "Excluded",if(r.isSocialTracked) Coral else Muted) {
                         scope.launch { repo.dao.save(r.copy(isSocialTracked=!r.isSocialTracked)) }
                     }
@@ -132,6 +157,7 @@ fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,
         }
     }
     if(filtered.size>limit) TextButton({limit+=15}) {Text("More apps")}
+    }
     edit?.let { r ->
         AlertDialog(onDismissRequest={edit=null},title={Text(r.appName)},text={ Column {
             tiers.forEachIndexed { i,label -> TextButton({
