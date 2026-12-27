@@ -1,0 +1,39 @@
+# LatchGate
+
+![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7452ff) ![Compose](https://img.shields.io/badge/Jetpack-Compose-38bdf8) ![OLED](https://img.shields.io/badge/OLED-000000-black) ![Offline](https://img.shields.io/badge/Internet_permission-none-22c55e) ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
+
+Earn a break by following your routine. Choose which apps should ask you to pause first.
+
+## Install the Android beta
+
+Use the signed APK on Android 9 or later. A previous debug install uses a different signature. Uninstalling it erases its local data. Keep the same release signing key for updates.
+
+1. Open LatchGate and swipe through the introduction. All special access is optional. Replay the permission setup from Today.
+2. Use **Habits → + Habit** to choose a timer, usage goal or manual check-in. Health and Dev / NFC are manual categories. Complete a goal for a 10, 15 or 30 minute pass. A daily group awards one 15 minute pass for two completed goals.
+3. In **Today**, expand quick focus for a 25 minute session, or tap a habit. A timer continues across app restarts. A delayed background reward is reconciled on return. The streak counts days with a reward.
+4. In **Shields**, try the sentence test. Tap a tier to set Habit + Gate, Sentence Only, 3s Bump or Free. Tap Social or Excluded to change tracking. WhatsApp and WhatsApp Business start excluded. The default dialer and system apps stay outside the gate list.
+5. Grant Usage access for foreground events and app goals. Display over other apps enables gates. Turn on App monitoring in Shields and allow notifications to see the countdown and Stop action. Pause suspends gates. Stop monitoring to end the foreground service.
+6. Optional Accessibility detects selected short-video views and presses Back. Enable individual feeds separately. Disable the service in Android settings whenever you want. Detection is best effort and depends on the installed app version.
+7. In **Insights**, compare today with a seven-day average. Scrub the chart to inspect social taps and short-form catches by hour. The win rate compares explicit bailouts with explicit entries on socially tracked gates.
+
+## How gates work
+
+Spend the shortest available pass, or type for five minutes when the bank is empty. The typing gate checks each character and highlights mistakes. Choose live stats, reality check, mild self-roast or your own wording. Smart escalation changes the first two sentence-app attempts to a three-second pause and adds another sentence after five attempts. A speed bump offers 5, 10 or 15 minutes. The session-end prompt lets you leave or choose another session.
+
+## Design references
+
+These are supplied mockups. Runtime screenshots and an intro image were not supplied.
+
+<img width="23%" alt="Today" src="docs/screenshots/today.png"> <img width="23%" alt="Shields" src="docs/screenshots/shields.png"> <img width="23%" alt="Insights" src="docs/screenshots/insights.png"> <img width="23%" alt="Sentence Gate" src="docs/screenshots/sentence_gate.png">
+
+## Local data and privacy
+
+No internet or network-state permission, ads, analytics SDK or cloud backup. SQLCipher encrypts Room using a random 256-bit secret. A Tink AEAD backed by an Android Keystore AES-256-GCM key encrypts that secret and preferences together in DataStore. Loss of the device key can render data unrecoverable. Uninstalling deletes local records. Accessibility logic checks packages and matching view IDs without inspecting messages or typed content. The keyboard and Android system have their own privacy settings.
+
+## Build
+
+Use JDK 17, Android SDK platform 36 and build tools 35.0.0. Run `./gradlew assembleDebug` or `./gradlew assembleRelease`. Windows users can use `gradlew.bat`. The project defaults to a low-priority worker and in-process Kotlin compilation. R8 may need a larger heap for release builds. See [handoff](AGENT_HANDOFF.md) and [beta limitations](RELEASE.md).
+
+## License
+
+[MIT](LICENSE). Third-party dependencies retain their respective licenses.

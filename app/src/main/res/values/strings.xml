@@ -1,0 +1,3 @@
+<resources>
+    <string name="guard_description">Optional short-video guard. Checks package names and specific view IDs, presses Back on detected feeds and counts exits locally. No screen text is collected.</string>
+</resources>

@@ -1,0 +1,230 @@
+package com.omkar.latchgate
+
+import android.app.*
+import android.app.usage.*
+import android.content.*
+import android.graphics.PixelFormat
+import android.os.*
+import android.provider.Settings
+import android.view.*
+import androidx.compose.material3.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.*
+import androidx.savedstate.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+private class WindowOwner:LifecycleOwner,SavedStateRegistryOwner,ViewModelStoreOwner {
+    val registry=LifecycleRegistry(this)
+    override val lifecycle:Lifecycle get()=registry
+    private val state=SavedStateRegistryController.create(this)
+    override val savedStateRegistry get()=state.savedStateRegistry
+    override val viewModelStore=ViewModelStore()
+    init {
+        state.performRestore(null)
+        registry.currentState=Lifecycle.State.RESUMED
+    }
+}
+
+class Monitor:Service() {
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val lock=Mutex()
+    private var overlay:ComposeView?=null
+    private var owner:WindowOwner?=null
+    private var current=""
+    private var cursor=0L
+    private var expires=false
+    private var lastTimer=-1L
+    private var paused=true
+    private var allowed=emptyMap<String,Target>()
+    private lateinit var repo:Repository
+    private val awake=MutableStateFlow(false)
+    private val receiver=object:BroadcastReceiver() {
+        override fun onReceive(context:Context,intent:Intent) {
+            when(intent.action) {
+                Intent.ACTION_SCREEN_OFF -> { awake.value=false; clear() }
+                Intent.ACTION_SCREEN_ON -> awake.value=true
+                Intent.ACTION_USER_PRESENT -> {
+                    awake.value=true
+                    if(::repo.isInitialized && !paused) scope.launch {
+                        val now=System.currentTimeMillis()
+                        if(repo.dao.events(now-3000).first().none { it.type==EventType.PHONE_UNLOCK })
+                            repo.dao.record(Impulse(type=EventType.PHONE_UNLOCK,timestamp=now))
+                    }
+                }
+            }
+        }
+    }
+    override fun onBind(intent:Intent?)=null
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
+        if(intent?.action=="stop") stopSelf()
+        return START_STICKY
+    }
+    private fun notification(message:String):Notification {
+        val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val open=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),flags)
+        val stop=PendingIntent.getService(this,1,Intent(this,Monitor::class.java).setAction("stop"),flags)
+        return Notification.Builder(this,"focus").setContentTitle("LatchGate").setContentText(message)
+            .setSmallIcon(R.drawable.latch).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,"Stop monitoring",stop).build()).build()
+    }
+    private fun status(text:String) { getSystemService(NotificationManager::class.java).notify(42,notification(text)) }
+    override fun onCreate() {
+        super.onCreate()
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel("focus","App monitoring",NotificationManager.IMPORTANCE_LOW))
+        startForeground(42,notification("Starting shields"))
+        Signals.running.value=true
+        val filter=IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_USER_PRESENT)
+        }
+        if(Build.VERSION.SDK_INT>=33) registerReceiver(receiver,filter,RECEIVER_NOT_EXPORTED)
+        else registerReceiver(receiver,filter)
+        awake.value=getSystemService(PowerManager::class.java).isInteractive
+        scope.launch {
+            repo=(application as LatchApp).repository.await()
+            repo.watch("monitor")
+            allowed=withContext(Dispatchers.IO) { blockable().associateBy { it.pkg } }
+            cursor=System.currentTimeMillis()
+            launch {
+                repo.preferences.collect {
+                    paused=it.paused
+                    if(paused) clear()
+                    status(if(paused) "Shields paused" else "Monitoring active")
+                }
+            }
+            launch {
+                Signals.foreground.collect { pkg ->
+                    if(pkg in allowed && overlay==null && awake.value && !paused && !locked() && pkg!=current)
+                        lock.withLock { inspect(pkg) }
+                }
+            }
+            awake.collectLatest { on ->
+                if(!on) return@collectLatest
+                while(isActive) {
+                    if(!usageAllowed() || !Settings.canDrawOverlays(this@Monitor)) { clear();stopSelf();break }
+                    if(!paused && !locked()) {
+                        val now=System.currentTimeMillis()
+                        val pkg=withContext(Dispatchers.IO) {
+                            val events=getSystemService(UsageStatsManager::class.java)
+                                .queryEvents(cursor.coerceAtLeast(now-60000),now)
+                            val event=UsageEvents.Event()
+                            var last:String?=null
+                            while(events!=null && events.hasNextEvent()) {
+                                events.getNextEvent(event)
+                                if(event.eventType==1) last=event.packageName
+                                if(event.eventType==2 && event.packageName==(last ?: current)) last=""
+                            }
+                            last
+                        }
+                        cursor=now
+                        lock.withLock { inspect(pkg ?: current) }
+                    } else { clear();cursor=System.currentTimeMillis() }
+                    delay(850)
+                }
+            }
+        }
+    }
+    private fun locked()=getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private fun clear() {
+        current=""
+        expires=false
+        hide()
+        if(lastTimer>=0) { lastTimer=-1;status(if(paused) "Shields paused" else "Monitoring active") }
+    }
+    private suspend fun inspect(pkg:String) {
+        val changed=pkg!=current
+        if(changed) { clear();current=pkg }
+        val target=allowed[pkg] ?: return
+        if(!changed && !expires || overlay!=null) return
+        val r=repo.dao.rule(pkg) ?: Rule(pkg,target.label)
+        val dao=repo.dao
+        if(changed && r.isSocialTracked)
+            dao.record(Impulse(type=EventType.SOCIAL_INTERCEPTED,packageName=pkg))
+        if(r.frictionTier==Tier.FREE) return
+        val left=r.remaining(this)
+        if(left>0) {
+            expires=true
+            val seconds=left/1000
+            if(seconds!=lastTimer) {
+                lastTimer=seconds
+                status("Session · %02d:%02d".format(seconds/60,seconds%60))
+            }
+            return
+        }
+        val ended=expires
+        expires=false
+        if(ended) status("Session ended")
+        val prefs=repo.preferences.first()
+        val key="attempt/$pkg"
+        val attempt=if(prefs.number("day/$pkg")==dayStart()) prefs.number(key).toInt()+1 else 1
+        repo.update { it.set(key,attempt).set("day/$pkg",dayStart()) }
+        val c=Challenge(r,prefs,dao.events(dayStart()).first(),dao.nextPass(),attempt,ended)
+        if(pkg!=current || paused || locked() || !awake.value || !Settings.canDrawOverlays(this)) return
+        val home=packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0)
+        if(pkg==home?.activityInfo?.packageName || pkg==getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage) return
+        show(c)
+    }
+    private fun show(c:Challenge) {
+        val window=getSystemService(WindowManager::class.java)
+        val holder=WindowOwner()
+        owner=holder
+        val view=ComposeView(this)
+        overlay=view
+        var busy=false
+        fun bail() {
+            if(busy || overlay!==view) return
+            busy=true
+            runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            hide()
+            if(c.rule.isSocialTracked) scope.launch {
+                repo.dao.record(Impulse(type=EventType.SOCIAL_BAILED,packageName=c.rule.packageName))
+            }
+        }
+        view.setViewTreeLifecycleOwner(holder)
+        view.setViewTreeSavedStateRegistryOwner(holder)
+        view.setViewTreeViewModelStoreOwner(holder)
+        view.setContent {
+            MaterialTheme(colorScheme=darkColorScheme(primary=Mint,onPrimary=Color.Black,onBackground=Primary,background=Color.Black)) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides Primary) {
+                    Gate(c,::bail) { mins ->
+                        if(!busy && overlay===view) {
+                            busy=true
+                            scope.launch {
+                                val granted=repo.dao.enter(c.rule.packageName,mins,boot())
+                                if(overlay===view) {
+                                    if(granted) { view.pulse(Feedback.Confirm);expires=true }
+                                    hide()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val params=WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT)
+        @Suppress("DEPRECATION")
+        params.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        runCatching { window.addView(view,params) }.onFailure { hide() }
+    }
+    private fun hide() {
+        val v=overlay ?: return
+        overlay=null
+        runCatching { getSystemService(WindowManager::class.java).removeViewImmediate(v) }
+        v.disposeComposition()
+        owner?.registry?.currentState=Lifecycle.State.DESTROYED
+        owner?.viewModelStore?.clear()
+        owner=null
+    }
+    override fun onDestroy() {
+        Signals.running.value=false
+        scope.cancel()
+        hide()
+        unregisterReceiver(receiver)
+        super.onDestroy()
+    }
+}
