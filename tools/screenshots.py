@@ -14,8 +14,23 @@ def adb(*args):
     return subprocess.check_output(["adb", *args])
 
 
+def nodes_now():
+    for _ in range(5):
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml"))
+        nodes = list(root.iter("node"))
+        wait = next((n for n in nodes if n.get("text") == "Wait" and n.get("package") == "android"), None)
+        if wait is None:
+            return nodes
+        x,y,r,b = map(int, re.findall(r"\d+", wait.get("bounds")))
+        adb("shell", "input", "tap", str((x+r)//2), str((y+b)//2))
+        time.sleep(3)
+    raise RuntimeError("Emulator is unresponsive")
+
+
 def capture(name):
     time.sleep(1.4)
+    assert any(n.get("package") == pkg for n in nodes_now())
     assert pkg in adb("shell", "dumpsys", "activity", "activities").decode()
     (out / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
 
@@ -23,9 +38,7 @@ def capture(name):
 def tap(text):
     for _ in range(5):
         time.sleep(.8)
-        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-        root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml"))
-        nodes = list(root.iter("node"))
+        nodes = nodes_now()
         for node in reversed(nodes):
             if node.get("text") == text:
                 x, y, r, b = map(int, re.findall(r"\d+", node.get("bounds")))
@@ -39,6 +52,8 @@ try:
     adb("install", str(next(pathlib.Path(".").glob("*.apk"))))
     adb("shell", "wm", "size", "1080x2400")
     adb("shell", "wm", "density", "420")
+    time.sleep(15)
+    nodes_now()
     adb("shell", "am", "start", "-W", "-n", pkg + "/.MainActivity")
     time.sleep(7)
     capture("intro")
