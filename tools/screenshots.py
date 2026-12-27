@@ -63,18 +63,15 @@ try:
     for page in ["Habits", "Insights", "Shields"]:
         tap(page)
         capture(page.lower())
-    tap("Test")
-    time.sleep(1)
-    capture("sentence_gate")
-    tap("Exit test")
-    time.sleep(1)
     for _ in range(5):
         field = next((n for n in nodes_now() if n.get("class") == "android.widget.EditText" and n.get("package") == pkg), None)
         if field is not None:
             break
         adb("shell", "input", "swipe", "760", "1660", "760", "1160", "650")
         time.sleep(1)
-    assert field is not None, "App search field not found"
+    if field is None:
+        capture("missing_search")
+        raise RuntimeError("App search field not found")
     x,y,r,b = map(int, re.findall(r"\d+", field.get("bounds")))
     adb("shell", "input", "tap", str((x+r)//2), str((y+b)//2))
     time.sleep(1)
@@ -83,6 +80,11 @@ try:
     assert any(n.get("text") == "Clock" for n in nodes_now()), "Expected Clock for clok"
     tap("Clear")
     tap("Done")
+    adb("shell", "input", "swipe", "720", "650", "720", "1850", "300")
+    tap("Test")
+    time.sleep(1)
+    capture("sentence_gate")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
 except Exception:
     print(adb("logcat", "-b", "crash", "-d").decode()[-5000:])
     raise
