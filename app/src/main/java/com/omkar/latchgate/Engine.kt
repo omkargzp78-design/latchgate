@@ -71,10 +71,13 @@ class FocusWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,param
         return Result.success()
     }
 }
-suspend fun Repository.focus(context:Context,habit:Habit?) {
-    val minutes=habit?.targetValue ?: 25
+suspend fun Repository.focus(context:Context,habit:Habit?,quickMinutes:Int=25) {
+    val minutes=habit?.targetValue ?: quickMinutes.coerceIn(1,120)
     val end=System.currentTimeMillis()+minutes*60000L
-    update { it.set("end",end).set("focus",habit?.id ?: 0) }
+    update {
+        val base=if(habit==null) it.set("quickMinutes",minutes) else it
+        base.set("end",end).set("focus",habit?.id ?: 0)
+    }
     WorkManager.getInstance(context).enqueueUniqueWork("focus",ExistingWorkPolicy.REPLACE,
         OneTimeWorkRequestBuilder<FocusWorker>().setInitialDelay(minutes.toLong(),TimeUnit.MINUTES).build())
 }

@@ -102,6 +102,14 @@ interface GateDao {
         if (r.isSocialTracked) record(Impulse(type=EventType.SOCIAL_OPENED,packageName=pkg))
         return true
     }
+    @Transaction
+    suspend fun edit(id: Long, changes: Habit) {
+        val current=byId(id) ?: return
+        // An automatic update may have completed the goal while its editor was open.
+        save(if(current.isCompletedToday) current.copy(title=changes.title)
+            else current.copy(title=changes.title, targetValue=maxOf(current.currentValue+1,changes.targetValue),
+                rewardMinutes=changes.rewardMinutes,ruleGroupId=changes.ruleGroupId))
+    }
     @Upsert suspend fun save(habit: Habit)
     @Upsert suspend fun save(rule: Rule)
     @Insert suspend fun record(event: Impulse)

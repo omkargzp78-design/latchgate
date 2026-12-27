@@ -21,8 +21,6 @@ import java.time.*
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -42,7 +40,7 @@ fun AccessGuard() {
 }
 
 @Composable
-fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,events:List<Impulse>) {
+fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,events:List<Impulse>,preview:(Challenge)->Unit) {
     val scope=rememberCoroutineScope()
     val ctx=LocalContext.current
     val active by Signals.access.collectAsState()
@@ -57,7 +55,6 @@ fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,
     }
     fun set(key:String,value:Any) { scope.launch { repo.update { it.set(key,value) } } }
     var studio by rememberSaveable { mutableStateOf(false) }
-    var test by remember { mutableStateOf<Challenge?>(null) }
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -91,7 +88,7 @@ fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,
                 Text(tones[p.number("tone").toInt()] + if(p.on("smart")) " · Escalation on" else "",fontSize=13.sp,color=Color.LightGray)
             }
             OutlinedButton({
-                test=Challenge(Rule("com.instagram.android","Instagram"),p,events.filter {it.timestamp>=dayStart()},null,8,test=true)
+                preview(Challenge(Rule("com.instagram.android","Instagram"),p,events.filter {it.timestamp>=dayStart()},null,8,test=true))
             }) {Text("Test")}
         }
         if(studio) {
@@ -108,9 +105,6 @@ fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,
             Text("Sentence apps · 1–2 pause, 3–5 one sentence, 6+ two sentences",fontSize=13.sp,color=Color.LightGray)
         }
     }
-    test?.let { Dialog({test=null},DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-        Gate(it,{test=null},{test=null})
-    } }
     Panel {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text("App monitoring",Modifier.weight(1f))

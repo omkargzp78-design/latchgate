@@ -32,9 +32,9 @@ import java.time.format.DateTimeFormatter
 val Mint = Color(0xFF22C55E)
 val Amber = Color(0xFFF59E0B)
 val Coral = Color(0xFFEF4444)
-val Muted = Color(0xFF71717A)
+val Muted = Color(0xFF9999A4)
 val Primary = Color(0xFFF5F5F7)
-val Untyped = Color(0xFF3F3F46)
+val Untyped = Color(0xFF878791)
 val CardBlack = Color(0xFF0A0A0D)
 val Hairline = BorderStroke(1.dp, Color(0xFF1C1C21))
 val Counter = TextStyle(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum", fontSize = 14.sp)
@@ -142,6 +142,14 @@ private fun Shell(state: HomeState, model: GateModel, pause: () -> Unit, replay:
         }
     }
     val prefs=state.prefs ?: return
+    var wallet by rememberSaveable { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<Challenge?>(null) }
+    if (wallet) PassWallet(ledger, habits, rules, now) { wallet=false }
+    preview?.let { challenge ->
+        androidx.activity.compose.BackHandler { preview=null }
+        Gate(challenge, { preview=null }, { preview=null })
+        return
+    }
     val current by nav.currentBackStackEntryAsState()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         NavHost(nav, "Today", Modifier.weight(1f)) {
@@ -158,16 +166,16 @@ private fun Shell(state: HomeState, model: GateModel, pause: () -> Unit, replay:
                                     Text(if (paused) "Resume" else "Ⅱ  Pause", color = if (paused) Amber else Primary, fontSize = 12.sp)
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                Surface(shape = CircleShape, border = BorderStroke(1.dp, Mint), color = Mint.copy(.1f)) {
-                                    Text("${state.passes} Passes • ${state.minutes}m", Modifier.padding(9.dp), style = Counter, color = Mint, fontSize = 12.sp)
+                                Surface(onClick = { wallet=true }, shape = CircleShape, border = BorderStroke(1.dp, Mint), color = Mint.copy(.1f)) {
+                                    Text("${state.passes} ${if(state.passes==1) "Pass" else "Passes"} • ${state.minutes}m", Modifier.padding(9.dp), style = Counter, color = Mint, fontSize = 12.sp)
                                 }
                             }
                         }
                         Spacer(Modifier.height(14.dp))
                         when(name) {
                             "Today" -> Today(repo,habits,ledger,now,prefs,replay)
-                            "Habits" -> Habits(repo,habits,targets)
-                            "Shields" -> Shields(repo,prefs,targets,rules,events)
+                            "Habits" -> Habits(repo,habits,targets,prefs)
+                            "Shields" -> Shields(repo,prefs,targets,rules,events) { preview=it }
                             else -> Insights(repo,events,rules) { nav.navigate("Shields") }
                         }
                     }
@@ -180,7 +188,7 @@ private fun Shell(state: HomeState, model: GateModel, pause: () -> Unit, replay:
                 tabs.forEach { (name, icon) ->
                     val selected = current?.destination?.route == name
                     val scale by animateFloatAsState(if (selected) 1.08f else 1f, motion, label = "tab")
-                    val color = if (selected) Primary else Muted
+                    val color = if (selected) Mint else Muted
                     Column(Modifier.weight(1f).clickable {
                         nav.navigate(name) { popUpTo("Today"); launchSingleTop = true }
                     }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {

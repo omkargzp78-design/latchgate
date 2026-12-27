@@ -49,6 +49,7 @@ fun Today(repo:Repository,habits:List<Habit>,ledger:List<Entry>,now:Long,p:Prefe
     if(date !in days) date=date.minusDays(1)
     var streak=0
     while(date in days) { streak++; date=date.minusDays(1) }
+    var minutes by rememberSaveable { mutableIntStateOf(p.number("quickMinutes").toInt().takeIf { it in 1..120 } ?: 25) }
     val seconds=((p.number("end")-now+999)/1000).coerceAtLeast(0)
     val left=habits.filter { !it.isCompletedToday && it.category in listOf(Category.GOOD_APP,Category.FOCUS_TIMER) }
         .minOfOrNull { it.targetValue-it.currentValue }
@@ -59,11 +60,13 @@ fun Today(repo:Repository,habits:List<Habit>,ledger:List<Entry>,now:Long,p:Prefe
             val rect=Size(size.width-3*s,size.height-3*s)
             val offset=Offset(1.5f*s,1.5f*s)
             drawArc(Color(0xFF10251A),-90f,360f,false,offset,rect,style=Stroke(s))
+            for (halo in 1..3) drawArc(Mint.copy(.055f),-90f,360*progress,false,offset,rect,
+                style=Stroke(s + halo*6.dp.toPx(),cap=StrokeCap.Round))
             drawArc(Mint,-90f,360*progress,false,offset,rect,style=Stroke(s,cap=StrokeCap.Round))
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            Text("$done / ${habits.size}",style=Counter,fontSize=34.sp)
-            Text("Habits",color=Color.LightGray)
+            Text(if(habits.isEmpty()) "Ready" else "$done / ${habits.size}",style=Counter,fontSize=34.sp)
+            Text(if(habits.isEmpty()) "Start a focus" else "Habits",color=Color.LightGray)
             Badge("${streak}d streak",Color.LightGray)
             Text(when { seconds>0 -> "Focus · ${(seconds+59)/60}m left"; left!=null -> "Next target · ${left}m left"; else -> "Earn a pass below" },fontSize=12.sp,color=Muted)
         }
@@ -71,12 +74,21 @@ fun Today(repo:Repository,habits:List<Habit>,ledger:List<Entry>,now:Long,p:Prefe
     var expanded by rememberSaveable { mutableStateOf(false) }
     Panel {
         Row(Modifier.fillMaxWidth().clickable { expanded=!expanded }.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text(if(seconds>0) "◷  %02d:%02d".format(seconds/60,seconds%60) else "◷   Start 25m Focus",Modifier.weight(1f),fontSize=17.sp,color=if(seconds>0) Amber else Primary)
+            Text(if(seconds>0) "◷  %02d:%02d".format(seconds/60,seconds%60) else "◷   Start ${minutes}m Focus",Modifier.weight(1f),fontSize=17.sp,color=if(seconds>0) Amber else Primary)
             Badge("+${habits.find { it.id==p.number("focus") && seconds>0 }?.rewardMinutes ?: 15}m Pass")
             Text(if(expanded) "  ▴" else "  ▶",color=Mint)
         }
+        if(expanded && seconds==0L) {
+            val presets=listOf(5,15,25,45,60)
+            Choices(presets.map { "${it}m" },presets.indexOf(minutes)) { minutes=presets[it] }
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                OutlinedButton({minutes--},enabled=minutes>1) { Text("−") }
+                Text("$minutes min",style=Counter)
+                OutlinedButton({minutes++},enabled=minutes<120) { Text("+") }
+            }
+        }
         if(expanded) Button({ scope.launch {
-            if(seconds>0) repo.update { it.set("end",0) } else repo.focus(ctx,null)
+            if(seconds>0) repo.update { it.set("end",0) } else repo.focus(ctx,null,minutes)
             expanded=false
         } },Modifier.fillMaxWidth()) { Text(if(seconds>0) "Cancel timer" else "Begin focus") }
     }
@@ -112,20 +124,26 @@ fun Today(repo:Repository,habits:List<Habit>,ledger:List<Entry>,now:Long,p:Prefe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>) {
+fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>,prefs:Preferences) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Habit?>(null) }
     var remove by remember { mutableStateOf<Habit?>(null) }
     val scope=rememberCoroutineScope()
     Choices(listOf("All")+sources,filter) { filter=it }
     val grouped=habits.filter { it.ruleGroupId!=null }
     Panel {
         Text("Daily group",fontWeight=FontWeight.Bold)
-        Text("Complete any 2 of ${grouped.size} goals to bank one 15m pass.",color=Color.LightGray)
-        if(grouped.size<2) Text("Add at least two group goals to activate.",color=Amber,fontSize=13.sp)
-        else Badge("${grouped.count { it.isCompletedToday }} completed")
+        if(grouped.size<2) {
+            Text(if(grouped.isEmpty()) "Pair two habits to earn a shared 15m pass."
+                else "Add one more habit to activate your group.",color=Color.LightGray)
+            Text("Choose “Count toward daily group” when adding a habit.",color=Muted,fontSize=13.sp)
+        } else {
+            Text("Complete any 2 of ${grouped.size} goals to bank one 15m pass.",color=Color.LightGray)
+            Badge("${grouped.count { it.isCompletedToday }} completed")
+        }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) { Button({sheet=true}) { Text("＋ Habit") } }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) { Button({editing=null;sheet=true}) { Text("＋ Habit") } }
     habits.filter { filter==0 || it.category.ordinal==filter-1 }.forEach { h ->
         Panel {
             Text(h.title,fontSize=18.sp)
@@ -133,7 +151,11 @@ fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Badge(if(h.ruleGroupId==null) "+${h.rewardMinutes}m Pass" else "Daily group")
                 Spacer(Modifier.weight(1f))
-                TextButton({remove=h}) { Text("Remove",color=Coral) }
+                if(prefs.number("focus")==h.id && prefs.number("end")>0) Badge("In focus",Amber)
+                else {
+                    TextButton({editing=h;sheet=true}) { Text("Edit") }
+                    TextButton({remove=h}) { Text("Remove",color=Coral) }
+                }
             }
         }
     }
@@ -141,12 +163,13 @@ fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>) {
         confirmButton={TextButton({scope.launch { repo.dao.remove(h.id) };remove=null}) {Text("Remove")}},
         dismissButton={TextButton({remove=null}) {Text("Cancel")}}) }
     if(sheet) ModalBottomSheet({sheet=false},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=CardBlack) {
-        var source by remember { mutableIntStateOf(-1) }
-        var title by remember { mutableStateOf("") }
-        var target by remember { mutableIntStateOf(1) }
-        var reward by remember { mutableIntStateOf(1) }
-        var pkg by remember { mutableStateOf<Target?>(null) }
-        var group by remember { mutableStateOf(false) }
+        val original=editing
+        var source by remember { mutableIntStateOf(original?.category?.ordinal ?: -1) }
+        var title by remember { mutableStateOf(original?.title.orEmpty()) }
+        var target by remember { mutableIntStateOf(original?.targetValue ?: 1) }
+        var reward by remember { mutableIntStateOf(listOf(10,15,30).indexOf(original?.rewardMinutes ?: 15).coerceAtLeast(0)) }
+        var pkg by remember { mutableStateOf(targets.find { it.pkg==original?.targetPackageName }) }
+        var group by remember { mutableStateOf(original?.ruleGroupId!=null) }
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(if(source<0) "Choose a source" else sources[source],fontSize=24.sp)
             if(source<0) sources.indices.chunked(2).forEach { pair ->
@@ -154,7 +177,7 @@ fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>) {
                     pair.forEach { i -> OutlinedButton({source=i;target=if(i==0) 25 else if(i==1) 20 else 1},Modifier.weight(1f).height(68.dp)) {Text(sources[i])} }
                 }
             } else {
-                if(source==1) {
+                if(source==1 && original==null) {
                     var query by remember { mutableStateOf("") }
                     val search=remember(targets) { AppSearch(targets) }
                     val matches=remember(search,query) { search.matches(query) }
@@ -168,8 +191,11 @@ fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>) {
                 }
                 if(source>=2) Text("Manual check-in",color=Muted)
                 OutlinedTextField(title,{title=it.take(45)},label={Text("Habit name")},singleLine=true)
+                val minimum=(original?.currentValue ?: 0)+1
+                if(original?.isCompletedToday==true) Text("Today’s reward is settled. Change the target or reward tomorrow.",color=Muted)
+                else {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    OutlinedButton({target=(target-1).coerceAtLeast(1)}) {Text("−")}
+                    OutlinedButton({target=(target-1).coerceAtLeast(minimum)}) {Text("−")}
                     Text("  $target "+(if(source<2) "min" else "times")+"  ",style=Counter)
                     OutlinedButton({target=(target+1).coerceAtMost(240)}) {Text("+")}
                 }
@@ -177,13 +203,18 @@ fun Habits(repo:Repository,habits:List<Habit>,targets:List<Target>) {
                     Checkbox(group,{group=it});Text("Count toward daily group")
                 }
                 if(!group) Choices(listOf("10m pass","15m pass","30m pass"),reward) { reward=it }
+                }
                 Button({
                     val h=Habit(title=title.trim(),category=Category.entries[source],targetValue=target,
                         targetPackageName=if(source==1) pkg?.pkg else null,rewardMinutes=if(group) 15 else listOf(10,15,30)[reward],
                         ruleGroupId=if(group) 1L else null)
-                    scope.launch { repo.dao.save(h) };sheet=false
-                },Modifier.fillMaxWidth(),enabled=title.isNotBlank() && (source!=1 || pkg!=null)) { Text("Save habit") }
-                TextButton({source=-1;pkg=null;title=""}) { Text("Back") }
+                    scope.launch {
+                        if(original==null) repo.dao.save(h)
+                        else repo.dao.edit(original.id,h)
+                    }
+                    sheet=false
+                },Modifier.fillMaxWidth(),enabled=title.isNotBlank() && (source!=1 || pkg!=null || original!=null)) { Text("Save habit") }
+                TextButton({if(original!=null) sheet=false else {source=-1;pkg=null;title=""}}) { Text(if(original==null) "Back" else "Cancel") }
             }
         }
     }

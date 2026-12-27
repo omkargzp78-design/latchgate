@@ -83,12 +83,25 @@ fun Gate(c:Challenge,bail:()->Unit,enter:(Int?)->Unit) {
             if(mode=="type") {
                 val count=if(ready) sentence.split(" ").size else typed.commonPrefixWith(sentence).count { it==' ' }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Badge("${c.name} · ${c.attempt} attempt",Color.LightGray)
+                    Badge("${c.name} · Attempt ${c.attempt}",Color.LightGray)
                     Spacer(Modifier.weight(1f))
                     Text("$count / ${sentence.split(" ").size} words",style=Counter)
                 }
                 LinearProgressIndicator({typed.commonPrefixWith(sentence).length.toFloat()/sentence.length},Modifier.fillMaxWidth(),trackColor=Untyped)
                 var input by remember { mutableStateOf<EditText?>(null) }
+                LaunchedEffect(input) {
+                    val field=input ?: return@LaunchedEffect
+                    // WindowManager may attach the overlay before it has input focus.
+                    repeat(20) {
+                        withFrameNanos { }
+                        if (field.isAttachedToWindow && field.hasWindowFocus() && field.requestFocus()) {
+                            withFrameNanos { }
+                            if (field.isFocused && ctx.getSystemService(InputMethodManager::class.java)
+                                    .showSoftInput(field,0)) return@LaunchedEffect
+                        }
+                        delay(65)
+                    }
+                }
                 fun keyboard() { input?.let {
                     it.requestFocus()
                     it.post { ctx.getSystemService(InputMethodManager::class.java).showSoftInput(it,0) }
@@ -118,9 +131,9 @@ fun Gate(c:Challenge,bail:()->Unit,enter:(Int?)->Unit) {
                             typed=next
                         }
                         input=this
-                        post { keyboard() }
+                        isFocusableInTouchMode=true
                     }
-                },modifier=Modifier.size(1.dp).alpha(0f))
+                },modifier=Modifier.fillMaxWidth().height(2.dp).alpha(0f))
                 val scroll=rememberScrollState()
                 Text(buildAnnotatedString {
                     sentence.forEachIndexed { i,ch ->
