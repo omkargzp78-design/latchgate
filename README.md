@@ -1,8 +1,24 @@
+<div align="center">
+
 # LatchGate
+
+**Earn a break with a habit. Pause before opening a distracting app.**
+
+Android 9+ · Local storage · No account required
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7452ff) ![Compose](https://img.shields.io/badge/Jetpack-Compose-38bdf8) ![OLED](https://img.shields.io/badge/OLED-000000-black) ![Offline](https://img.shields.io/badge/Internet_permission-none-22c55e) ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-Earn a break by following your routine. Choose which apps should ask you to pause first.
+[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.1/LatchGate-v1.0.0-beta.1.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.1) · [Changelog](CHANGELOG.md)
+
+</div>
+
+## Inside LatchGate
+
+| Welcome | Today | Habits | Shields | Insights |
+| :---: | :---: | :---: | :---: | :---: |
+| [![Intro](docs/screenshots/beta-1/intro.png)](docs/screenshots/beta-1/intro.png) | [![Today](docs/screenshots/beta-1/today.png)](docs/screenshots/beta-1/today.png) | [![Habit groups](docs/screenshots/beta-1/habits.png)](docs/screenshots/beta-1/habits.png) | [![Shield settings](docs/screenshots/beta-1/shields.png)](docs/screenshots/beta-1/shields.png) | [![Daily insights](docs/screenshots/beta-1/insights.png)](docs/screenshots/beta-1/insights.png) |
+
+Captured from the signed beta on a clean Android 15 emulator. Select any screenshot to open it at full size.
 
 ## Install the Android beta
 
@@ -20,11 +36,7 @@ Use the signed APK on Android 9 or later. A previous debug install uses a differ
 
 Spend the shortest available pass, or type for five minutes when the bank is empty. The typing gate checks each character and highlights mistakes. Choose live stats, reality check, mild self-roast or your own wording. Smart escalation changes the first two sentence-app attempts to a three-second pause and adds another sentence after five attempts. A speed bump offers 5, 10 or 15 minutes. The session-end prompt lets you leave or choose another session.
 
-## Design references
-
-These are supplied mockups. Runtime screenshots and an intro image were not supplied.
-
-<img width="23%" alt="Today" src="docs/screenshots/today.png"> <img width="23%" alt="Shields" src="docs/screenshots/shields.png"> <img width="23%" alt="Insights" src="docs/screenshots/insights.png"> <img width="23%" alt="Sentence Gate" src="docs/screenshots/sentence_gate.png">
+**Beta limitation** — The sentence test’s exit button can overlap Android’s three-button navigation bar. Use Android Back to dismiss the test if needed.
 
 ## Local data and privacy
 
@@ -33,6 +45,10 @@ No internet or network-state permission, ads, analytics SDK or cloud backup. SQL
 ## Build
 
 Use JDK 17, Android SDK platform 36 and build tools 35.0.0. Run `./gradlew assembleDebug` or `./gradlew assembleRelease`. Windows users can use `gradlew.bat`. The project defaults to a low-priority worker and in-process Kotlin compilation. R8 may need a larger heap for release builds. See [handoff](AGENT_HANDOFF.md) and [beta limitations](RELEASE.md).
+
+## Get involved
+
+[Roadmap](ROADMAP.md) · [Report a bug or suggest a feature](https://github.com/omkargzp78-design/latchgate/issues/new/choose) · [Contribution guide](CONTRIBUTING.md) · [Private security reports](SECURITY.md)
 
 ## License
 

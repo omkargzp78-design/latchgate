@@ -5,7 +5,9 @@ $store = Join-Path $base 'latchgate.p12'
 $pw = Join-Path $base 'password.dpapi'
 $root = Split-Path $PSScriptRoot
 $inputApk = Join-Path $root 'app/build/outputs/apk/release/app-release-unsigned.apk'
-$apk = Join-Path $root 'LatchGate-v1.0.0-beta.1.apk'
+$version = [regex]::Match((Get-Content "$root/app/build.gradle.kts" -Raw),'versionName\s*=\s*"([\d.]+(?:-beta\.\d+)?)"').Groups[1].Value
+if (!$version) { throw 'No release version found' }
+$apk = Join-Path $root "LatchGate-v$version.apk"
 $signer = Join-Path $env:ANDROID_HOME 'build-tools/35.0.0/apksigner.bat'
 if (!(Test-Path -LiteralPath $inputApk)) { throw "Build assembleRelease first." }
 if (!(Test-Path -LiteralPath $base)) { New-Item -ItemType Directory -Path $base | Out-Null }
@@ -27,5 +29,7 @@ try {
     if ($LASTEXITCODE) { throw 'Signing failed' }
     & $signer verify --verbose --print-certs $apk
     if ($LASTEXITCODE) { throw 'Signature verification failed' }
-    Get-FileHash $apk
+    $digest = (Get-FileHash $apk).Hash.ToLowerInvariant()
+    "$digest  $(Split-Path $apk -Leaf)" | Set-Content "$apk.sha256" -Encoding ascii
+    Write-Output "$apk verified ($digest)"
 } finally { Remove-Item Env:LATCH_PASSWORD -ErrorAction SilentlyContinue }

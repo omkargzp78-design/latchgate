@@ -1,0 +1,23 @@
+name: Bug report
+description: Report an unexpected result using non-sensitive test data.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: LatchGate and Android versions
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      description: Use fictional examples. Please omit usage logs, private messages and device identifiers.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

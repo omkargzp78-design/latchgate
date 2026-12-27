@@ -19,7 +19,7 @@ Node 24+ runs the SQLite smoke checks. The release build uses a larger heap than
 
 ## Signing
 
-Windows stores the PKCS12 and DPAPI-protected password under `%LOCALAPPDATA%\LatchGateSigning`. Protect the original certificate and arrange a secure backup of the keystore and its password before changing Windows accounts. DPAPI binds the password file to this account. Never commit signing files. The signing tool uses the current beta filename. Change both the filename and app version for the next release.
+Windows stores the PKCS12 and DPAPI-protected password under `%LOCALAPPDATA%\LatchGateSigning`. Protect the original certificate and arrange a secure backup of the keystore and its password before changing Windows accounts. DPAPI binds the password file to this account. Never commit signing files. The signing tool derives filenames from Gradle and writes a SHA-256 checksum. See [release procedure](AGENTS.md).
 
 The workflow builds an unsigned artifact on manual requests. Tag builds use GitHub Actions secrets LATCH_KEYSTORE_BASE64 and LATCH_PASSWORD for alias latchgate, then create a pre-release. No signing material has been uploaded. Avoid triggering a tag build until the repo owner configures secrets. Do not upload personal data or device screenshots without review.
 
@@ -30,7 +30,7 @@ The workflow builds an unsigned artifact on manual requests. Tag builds use GitH
 - Test a harmless app in all four tiers, keyboard appearance, typos, paste, bailout, expiry and session renewal. Check Home, default phone, settings, system UI, installer, screen lock and emergency access remain available.
 - Toggle Pause and stop monitoring. Check notification permissions and Android background restrictions. Verify the watchdog with rapid service restarts.
 - Verify current short-form view IDs on each target version. Test regular video and chat views for false positives. Check social defaults, excluded apps and chart totals.
-- Capture real device screenshots, including docs/screenshots/intro.png. The current gallery is design reference material.
+- Refresh the gallery from the published APK. The beta-1 gallery uses Android 15 emulator screenshots. The original design mockups remain in the parent folder.
 
 ## Limits
 
