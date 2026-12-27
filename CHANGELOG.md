@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.0-beta.6](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.6) (Pending release)
+
+Android version code 6.
+
+- Upgrade **Deep Focus** with 1–180 minute work durations (`90/20 Ultra` preset added), optional intention labels, radial OLED dial ticks, smooth numeric countdown transitions, live chronometer notification (with Pause/Resume/End via non-exported `FocusActionReceiver`), configurable auto-shield activation/restoration, completion haptics, and deduplicated `focus_sessions` history.
+- Add configurable offline **Adaptive Friction** rule engine (default `1–2` 3s bump, `3–5` 1 sentence, `6–10` 2 sentences, `11+` personalized reality check) with per-app threshold overrides and break cooldown decay that keeps raw daily open counts honest.
+- Add local **Personalized Reality Check** messages (`Gentle`, `Direct`, `Lighthearted`, `Custom` templates with safe placeholders), omitting unavailable Usage Access durations instead of fabricating `0m`, plus live preview and overlay test controls.
+- Add **App Categories** (`Social`, `Entertainment`, `Productivity`, `Education`, `Communication`, `Games`, plus custom categories with Productive/Neutral/Distracting classification) and bulk friction rules preserving individual overrides and system exclusions.
+- Upgrade **Insights** with Weekly Summary card, Productive vs Distracting usage balance bar, measured 7d/30d daily focus minutes chart with touch tooltips and recent session history, habit consistency percentages, and 30-day Android daily summary comparisons clearly distinguishing measured vs estimated values.
+- Add Android **Quick Settings** tiles (`Start focus` and `LatchGate shields`) secured by `BIND_QUICK_SETTINGS_TILE` and synced immediately with app and focus state.
+- Add Room v2 → v3 migration (plus v1 → v2 → v3 upgrade path) preserving all existing data and encrypted storage without fabricating past history.
+
 ## [1.0.0-beta.5](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.5)
 
 Android version code 5.

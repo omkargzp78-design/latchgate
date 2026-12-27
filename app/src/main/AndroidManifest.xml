@@ -46,6 +46,21 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_checklist_info"/>
         </receiver>
         <receiver android:name=".WidgetActionReceiver" android:exported="false"/>
+        <receiver android:name=".FocusActionReceiver" android:exported="false"/>
+        <service android:name=".FocusTileService" android:exported="true"
+            android:icon="@drawable/latch" android:label="@string/tile_focus_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service android:name=".ShieldsTileService" android:exported="true"
+            android:icon="@drawable/latch" android:label="@string/tile_shields_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
         <receiver android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver" tools:node="remove"/>
         <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove"/>
         <service android:name="androidx.work.impl.background.systemjob.SystemJobService"

@@ -22,17 +22,25 @@ foreach ($component in $app.SelectNodes('activity|activity-alias|service|provide
 $guard = 'com.omkar.latchgate.DoomscrollAccessibilityService'
 $service = $app.SelectNodes('service') | Where-Object { $_.GetAttribute('name',$android) -eq $guard }
 if (!$service -or $service.GetAttribute('permission',$android) -ne 'android.permission.BIND_ACCESSIBILITY_SERVICE') { throw 'Guard permission missing' }
-$actionReceiver = $app.SelectNodes('receiver') | Where-Object { $_.GetAttribute('name',$android) -eq 'com.omkar.latchgate.WidgetActionReceiver' }
-if (!$actionReceiver -or $actionReceiver.GetAttribute('exported',$android) -ne 'false') { throw 'WidgetActionReceiver must be non-exported' }
+foreach ($tileName in 'com.omkar.latchgate.FocusTileService','com.omkar.latchgate.ShieldsTileService') {
+    $tile = $app.SelectNodes('service') | Where-Object { $_.GetAttribute('name',$android) -eq $tileName }
+    if (!$tile -or $tile.GetAttribute('permission',$android) -ne 'android.permission.BIND_QUICK_SETTINGS_TILE') { throw "Tile permission missing for $tileName" }
+}
+foreach ($privateReceiver in 'com.omkar.latchgate.WidgetActionReceiver','com.omkar.latchgate.FocusActionReceiver') {
+    $recv = $app.SelectNodes('receiver') | Where-Object { $_.GetAttribute('name',$android) -eq $privateReceiver }
+    if (!$recv -or $recv.GetAttribute('exported',$android) -ne 'false') { throw "$privateReceiver must be non-exported" }
+}
 $allowedExported = @(
     'com.omkar.latchgate.MainActivity',
     $guard,
     'com.omkar.latchgate.ProgressWidget',
-    'com.omkar.latchgate.ChecklistWidget'
+    'com.omkar.latchgate.ChecklistWidget',
+    'com.omkar.latchgate.FocusTileService',
+    'com.omkar.latchgate.ShieldsTileService'
 )
 $unexpected = $exported | Where-Object { $_ -notin $allowedExported }
 $missing = $allowedExported | Where-Object { $_ -notin $exported }
 if ($unexpected -or $missing) {
     throw "Unexpected exported components: $($exported -join ', ')"
 }
-Write-Output "Verified $Variant manifest. Backups disabled, no network permissions, WidgetActionReceiver non-exported, only MainActivity, system-bound guard and widget providers exported."
+Write-Output "Verified $Variant manifest. Backups disabled, no network permissions, action receivers non-exported, only MainActivity, system-bound guard, Quick Settings tiles and widget providers exported."

@@ -18,6 +18,10 @@ fun Preferences.on(key: String) = option(key) == "true"
 fun Preferences.number(key: String) = option(key).toLongOrNull() ?: 0L
 fun Preferences.pomodoro(): PomodoroState = PomodoroState.parse(option("pomodoro"))
 fun Preferences.savePomodoro(state: PomodoroState) = set("pomodoro", state.serialize())
+fun Preferences.adaptiveThresholds(): AdaptiveThresholds = AdaptiveThresholds.globalOrDefault(option("adaptive"))
+fun Preferences.realityTone(): RealityTone = RealityTone.entries.getOrElse(number("realityTone").toInt()) { RealityTone.GENTLE }
+fun Preferences.customCategories(): List<AppCategory> = parseCustomCategories(option("customCategories"))
+fun Preferences.saveCustomCategories(list: List<AppCategory>) = set("customCategories", serializeCustomCategories(list))
 
 fun dayStart(date: LocalDate = LocalDate.now()) = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 fun Context.boot() = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -59,7 +63,7 @@ object Signals {
 }
 
 val sources = listOf("Focus Timer", "Good Apps", "Health", "Dev / NFC", "Manual")
-val tiers = listOf("Habit + Gate", "Sentence Only", "3s Bump", "Free")
+val tiers = listOf("Habit + Gate", "Sentence Only", "3s Bump", "Free", "Adaptive")
 val tones = listOf("Dynamic Live Stats", "Reality Check", "Mild Self-Roast", "Custom")
 val shorts = mapOf(
     "com.google.android.youtube" to "YouTube Shorts",
@@ -77,12 +81,31 @@ private fun scheduleFocusWork(context: Context, delayMillis: Long, workName: Str
 }
 
 private fun gentlePulse(context: Context, prefs: Preferences) {
-    if (!prefs.on("buzz")) return
+    if (!prefs.on("buzz") && prefs.number("haptics") == 2L) return
     @Suppress("DEPRECATION")
     runCatching {
         context.getSystemService(Vibrator::class.java)
-            .vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
+            .vibrate(VibrationEffect.createOneShot(if (prefs.number("haptics") == 1L) 80L else 180L, VibrationEffect.DEFAULT_AMPLITUDE))
     }
+}
+
+private fun localDateStr(millis: Long): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+
+private fun maybeActivateShields(prefs: Preferences): Preferences {
+    if (!prefs.on("autoShieldFocus")) return prefs
+    return if (prefs.paused) prefs.copy(paused = false).set("restorePauseAfterFocus", true) else prefs
+}
+
+private fun maybeStartMonitorForFocus(context: Context, prefs: Preferences) {
+    if (prefs.on("autoShieldFocus") && !Signals.running.value && context.usageAllowed() && Settings.canDrawOverlays(context)) {
+        runCatching { context.startForegroundService(Intent(context, Monitor::class.java)) }
+    }
+}
+
+private fun maybeRestoreShields(prefs: Preferences): Preferences {
+    if (!prefs.on("restorePauseAfterFocus")) return prefs
+    return prefs.copy(paused = true).set("restorePauseAfterFocus", false)
 }
 
 suspend fun Repository.finishFocus(context: Context? = null) {
@@ -93,21 +116,64 @@ suspend fun Repository.finishFocus(context: Context? = null) {
     val end = p.number("end")
     if (end in 1..now) {
         val id = p.number("focus")
-        if (id == 0L) dao.award("focus/$end", 15)
-        else dao.byId(id)?.let { dao.advance(id, it.targetValue, dayStart()) }
+        val length = p.number("focusLength").toInt().coerceAtLeast(0)
+        val startedAt = p.number("focusStart").takeIf { it > 0L } ?: (end - length * 60_000L)
+        val reward = if (id == 0L) pomodoroRewardMinutes(length) else 0
+        if (id == 0L) {
+            dao.award("focus/$end", reward)
+            dao.recordFocusSession(
+                FocusSession(
+                    sessionKey = "focus/$end",
+                    label = p.option("focusLabel").ifBlank { "Quick focus" },
+                    mode = "QUICK",
+                    plannedMinutes = length,
+                    completedMinutes = length,
+                    cyclesCompleted = 1,
+                    totalCycles = 1,
+                    rewardMinutes = reward,
+                    startedAt = startedAt,
+                    endedAt = end,
+                    dateKey = localDateStr(end),
+                    completed = true
+                )
+            )
+        } else {
+            val habit = dao.byId(id)
+            if (habit != null) {
+                dao.advance(id, habit.targetValue, dayStart())
+                dao.recordFocusSession(
+                    FocusSession(
+                        sessionKey = "habitfocus/$id/$end",
+                        label = habit.title,
+                        mode = "HABIT",
+                        plannedMinutes = length,
+                        completedMinutes = length,
+                        cyclesCompleted = 1,
+                        totalCycles = 1,
+                        rewardMinutes = if (habit.ruleGroupId == null) habit.rewardMinutes else 0,
+                        startedAt = startedAt,
+                        endedAt = end,
+                        dateKey = localDateStr(end),
+                        completed = true
+                    )
+                )
+            }
+        }
         update {
             if (it.number("end") != end) it else {
-                val cleared = it.set("end", 0)
-                val minutes = it.number("focusLength").toInt()
-                if (minutes <= 0) cleared else cleared.daily(
+                val cleared = maybeRestoreShields(it.set("end", 0).set("focus", 0).set("focusStart", 0))
+                if (length <= 0) cleared else cleared.daily(
                     "bestFocus",
                     Instant.ofEpochMilli(end).atZone(ZoneId.systemDefault()).toLocalDate(),
-                    minutes,
+                    length,
                     true
                 )
             }
         }
-        context?.let { gentlePulse(it, p) }
+        context?.let {
+            gentlePulse(it, p)
+            FocusNotification.clear(it)
+        }
         changed = true
     }
 
@@ -116,6 +182,22 @@ suspend fun Repository.finishFocus(context: Context? = null) {
     if (transition.phaseFinished != null) {
         if (transition.awardReason != null && transition.awardMinutes > 0) {
             dao.award(transition.awardReason, transition.awardMinutes)
+            dao.recordFocusSession(
+                FocusSession(
+                    sessionKey = transition.awardReason,
+                    label = pomo.label,
+                    mode = "POMODORO",
+                    plannedMinutes = pomo.focusMinutes,
+                    completedMinutes = transition.focusLengthCompleted,
+                    cyclesCompleted = transition.finishedCycleNumber,
+                    totalCycles = pomo.totalCycles,
+                    rewardMinutes = transition.awardMinutes,
+                    startedAt = transition.finishedPhaseStartMillis,
+                    endedAt = pomo.phaseEndMillis.takeIf { it > 0L } ?: now,
+                    dateKey = localDateStr(pomo.phaseEndMillis.takeIf { it > 0L } ?: now),
+                    completed = true
+                )
+            )
         }
         update { current ->
             val withBest = if (transition.focusLengthCompleted > 0) {
@@ -129,10 +211,15 @@ suspend fun Repository.finishFocus(context: Context? = null) {
             if (withBest.pomodoro().sessionId == pomo.sessionId &&
                 withBest.pomodoro().phase == pomo.phase &&
                 withBest.pomodoro().currentCycle == pomo.currentCycle
-            ) withBest.savePomodoro(transition.state) else withBest
+            ) {
+                val saved = withBest.savePomodoro(transition.state)
+                if (transition.state.phase == FocusPhase.COMPLETE) maybeRestoreShields(saved) else saved
+            } else withBest
         }
         if (context != null) {
             gentlePulse(context, p)
+            val updatedPrefs = preferences.first()
+            FocusNotification.update(context, updatedPrefs)
             if (transition.state.isActive && !transition.state.isPaused) {
                 scheduleFocusWork(context, transition.state.phaseEndMillis - now, "pomodoro")
             } else {
@@ -152,20 +239,57 @@ class FocusWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     }
 }
 
-suspend fun Repository.focus(context: Context, habit: Habit?, quickMinutes: Int = 25) {
-    val minutes = habit?.targetValue ?: quickMinutes.coerceIn(1, 120)
-    val end = System.currentTimeMillis() + minutes * 60_000L
+suspend fun Repository.focus(context: Context, habit: Habit?, quickMinutes: Int = 25, label: String = "") {
+    val now = System.currentTimeMillis()
+    val minutes = habit?.targetValue ?: quickMinutes.coerceIn(1, 180)
+    val end = now + minutes * 60_000L
+    val taskLabel = habit?.title ?: label.trim().take(48).ifBlank { "Quick focus" }
     update {
         val base = if (habit == null) it.set("quickMinutes", minutes) else it
-        base.set("end", end).set("focus", habit?.id ?: 0).set("focusLength", minutes)
+        maybeActivateShields(
+            base.set("end", end)
+                .set("focus", habit?.id ?: 0)
+                .set("focusLength", minutes)
+                .set("focusStart", now)
+                .set("focusLabel", taskLabel)
+        )
     }
+    val updated = preferences.first()
+    maybeStartMonitorForFocus(context, updated)
     scheduleFocusWork(context, minutes * 60_000L, "focus")
+    FocusNotification.update(context, updated)
     syncWidgets()
 }
 
 suspend fun Repository.cancelFocus(context: Context) {
-    update { it.set("end", 0).set("focus", 0) }
+    val now = System.currentTimeMillis()
+    val p = preferences.first()
+    val end = p.number("end")
+    val startedAt = p.number("focusStart")
+    if (end > now && startedAt > 0L) {
+        val elapsedMins = ((now - startedAt) / 60_000L).toInt()
+        if (elapsedMins >= 1) {
+            dao.recordFocusSession(
+                FocusSession(
+                    sessionKey = "cancel/$startedAt/$end",
+                    label = p.option("focusLabel").ifBlank { "Quick focus" },
+                    mode = if (p.number("focus") > 0L) "HABIT" else "QUICK",
+                    plannedMinutes = p.number("focusLength").toInt().coerceAtLeast(elapsedMins),
+                    completedMinutes = elapsedMins,
+                    cyclesCompleted = 0,
+                    totalCycles = 1,
+                    rewardMinutes = 0,
+                    startedAt = startedAt,
+                    endedAt = now,
+                    dateKey = localDateStr(now),
+                    completed = false
+                )
+            )
+        }
+    }
+    update { maybeRestoreShields(it.set("end", 0).set("focus", 0).set("focusStart", 0)) }
     WorkManager.getInstance(context).cancelUniqueWork("focus")
+    FocusNotification.update(context, preferences.first())
     syncWidgets()
 }
 
@@ -178,15 +302,22 @@ suspend fun Repository.beginPomodoro(
     label: String
 ) {
     val now = System.currentTimeMillis()
-    val state = startPomodoro(focusMinutes, shortBreakMinutes, longBreakMinutes, totalCycles, label, now)
+    val p = preferences.first()
+    val autoShield = p.on("autoShieldFocus")
+    val state = startPomodoro(focusMinutes, shortBreakMinutes, longBreakMinutes, totalCycles, label, now, autoShield)
     update {
-        it.savePomodoro(state)
-            .set("pomoFocus", state.focusMinutes)
-            .set("pomoShort", state.shortBreakMinutes)
-            .set("pomoLong", state.longBreakMinutes)
-            .set("pomoCycles", state.totalCycles)
+        maybeActivateShields(
+            it.savePomodoro(state)
+                .set("pomoFocus", state.focusMinutes)
+                .set("pomoShort", state.shortBreakMinutes)
+                .set("pomoLong", state.longBreakMinutes)
+                .set("pomoCycles", state.totalCycles)
+        )
     }
+    val updated = preferences.first()
+    maybeStartMonitorForFocus(context, updated)
     scheduleFocusWork(context, state.phaseEndMillis - now, "pomodoro")
+    FocusNotification.update(context, updated)
     syncWidgets()
 }
 
@@ -198,6 +329,7 @@ suspend fun Repository.togglePomodoroPause(context: Context) {
     update { it.savePomodoro(next) }
     if (next.isPaused) WorkManager.getInstance(context).cancelUniqueWork("pomodoro")
     else scheduleFocusWork(context, next.phaseEndMillis - now, "pomodoro")
+    FocusNotification.update(context, preferences.first())
     syncWidgets()
 }
 
@@ -205,18 +337,50 @@ suspend fun Repository.skipPomodoro(context: Context) {
     val now = System.currentTimeMillis()
     val current = preferences.first().pomodoro()
     val transition = skipPomodoroPhase(current, now)
-    update { it.savePomodoro(transition.state) }
+    update {
+        val saved = it.savePomodoro(transition.state)
+        if (transition.state.phase == FocusPhase.COMPLETE) maybeRestoreShields(saved) else saved
+    }
     if (transition.state.isActive && !transition.state.isPaused) {
         scheduleFocusWork(context, transition.state.phaseEndMillis - now, "pomodoro")
     } else {
         WorkManager.getInstance(context).cancelUniqueWork("pomodoro")
     }
+    FocusNotification.update(context, preferences.first())
     syncWidgets()
 }
 
 suspend fun Repository.endPomodoro(context: Context) {
-    update { it.savePomodoro(PomodoroState()) }
+    val now = System.currentTimeMillis()
+    val current = preferences.first().pomodoro()
+    if (current.isActive && current.phase == FocusPhase.FOCUS && current.startedAtMillis > 0L) {
+        val elapsedMins = if (current.isPaused) {
+            ((current.totalPhaseMillis() - current.pausedRemainingMillis) / 60_000L).toInt()
+        } else {
+            ((now - current.startedAtMillis) / 60_000L).toInt()
+        }
+        if (elapsedMins >= 1) {
+            dao.recordFocusSession(
+                FocusSession(
+                    sessionKey = "pomocancel/${current.sessionId}/${current.currentCycle}/$now",
+                    label = current.label,
+                    mode = "POMODORO",
+                    plannedMinutes = current.focusMinutes,
+                    completedMinutes = elapsedMins.coerceAtMost(current.focusMinutes),
+                    cyclesCompleted = current.completedFocusCycles,
+                    totalCycles = current.totalCycles,
+                    rewardMinutes = 0,
+                    startedAt = current.startedAtMillis,
+                    endedAt = now,
+                    dateKey = localDateStr(now),
+                    completed = false
+                )
+            )
+        }
+    }
+    update { maybeRestoreShields(it.savePomodoro(PomodoroState())) }
     WorkManager.getInstance(context).cancelUniqueWork("pomodoro")
+    FocusNotification.update(context, preferences.first())
     syncWidgets()
 }
 
@@ -241,7 +405,6 @@ suspend fun Repository.refresh(context: Context) {
         when (evt.eventType) {
             1 -> opened.putIfAbsent(pkg, evt.timeStamp)
             2 -> opened.remove(pkg)?.let { totals[pkg] = (totals[pkg] ?: 0L) + (evt.timeStamp - it).coerceAtLeast(0L) }
-            // Close active apps on screen-off / keyguard / device shutdown events to prevent phantom usage.
             16, 17, 26 -> {
                 opened.forEach { (openPkg, since) ->
                     totals[openPkg] = (totals[openPkg] ?: 0L) + (evt.timeStamp - since).coerceAtLeast(0L)

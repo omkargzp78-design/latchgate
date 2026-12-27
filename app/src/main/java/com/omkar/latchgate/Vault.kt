@@ -73,6 +73,7 @@ class Repository private constructor(
 
     fun syncWidgets() {
         WidgetUpdater.refresh(app)
+        TileSync.refresh(app)
     }
 
     companion object {
@@ -88,12 +89,11 @@ class Repository private constructor(
             }
             System.loadLibrary("sqlcipher")
             val database = Room.databaseBuilder(app, GateDatabase::class.java, "gate.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .openHelperFactory(SupportOpenHelperFactory(state.key.copyOf()))
                 .build()
             database.openHelper.writableDatabase
             val repo = Repository(app, store, database.dao())
-            // One-time import of verifiable historical completions (zero fabricated history).
             if (!repo.preferences.first().on("beta5Backfill")) {
                 repo.dao.backfillVerifiedCompletions()
                 repo.update { it.set("beta5Backfill", true) }

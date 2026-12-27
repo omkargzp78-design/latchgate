@@ -1,5 +1,6 @@
 package com.omkar.latchgate
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -13,6 +14,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,20 +28,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,6 +73,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun FocusCard(
@@ -88,14 +96,16 @@ fun FocusCard(
     val anyActive = quickSeconds > 0 || pomo.isActive
 
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Quick, 1 = Pomodoro
-    var minutes by rememberSaveable { mutableIntStateOf(prefs.number("quickMinutes").toInt().takeIf { it in 1..120 } ?: 25) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var minutes by rememberSaveable { mutableIntStateOf(prefs.number("quickMinutes").toInt().takeIf { it in 1..180 } ?: 25) }
+    var quickLabel by rememberSaveable { mutableStateOf("") }
 
-    var pFocus by rememberSaveable { mutableIntStateOf(prefs.number("pomoFocus").toInt().takeIf { it in 1..120 } ?: 25) }
+    var pFocus by rememberSaveable { mutableIntStateOf(prefs.number("pomoFocus").toInt().takeIf { it in 1..180 } ?: 25) }
     var pShort by rememberSaveable { mutableIntStateOf(prefs.number("pomoShort").toInt().takeIf { it in 1..60 } ?: 5) }
     var pLong by rememberSaveable { mutableIntStateOf(prefs.number("pomoLong").toInt().takeIf { it in 1..90 } ?: 15) }
     var pCycles by rememberSaveable { mutableIntStateOf(prefs.number("pomoCycles").toInt().takeIf { it in 1..12 } ?: 4) }
     var pLabel by rememberSaveable { mutableStateOf("Deep Focus") }
+    val autoShield = prefs.on("autoShieldFocus")
 
     val activeHabit = habits.find { it.id == prefs.number("focus") && quickSeconds > 0 }
     val headerLabel = when {
@@ -108,7 +118,7 @@ fun FocusCard(
             "◷  $tag · %02d:%02d".format(pomoSeconds / 60, pomoSeconds % 60)
         }
         quickSeconds > 0 -> "◷  %02d:%02d".format(quickSeconds / 60, quickSeconds % 60)
-        tab == 1 && expanded -> "◷  Pomodoro · ${pFocus}/${pShort}m"
+        tab == 1 && expanded -> "◷  Pomodoro · $pFocus/${pShort}m"
         else -> "◷   Start ${minutes}m Focus"
     }
     val badgeText = when {
@@ -116,7 +126,7 @@ fun FocusCard(
         activeHabit?.ruleGroupId != null -> "Group"
         activeHabit != null -> "+${activeHabit.rewardMinutes}m Pass"
         tab == 1 && expanded -> "+${pomodoroRewardMinutes(pFocus)}m/cycle"
-        else -> "+15m Pass"
+        else -> "+${pomodoroRewardMinutes(minutes)}m Pass"
     }
     val badgeColor = when {
         pomo.isPaused -> Amber
@@ -125,12 +135,12 @@ fun FocusCard(
         else -> accent
     }
 
-    Panel(border = if (anyActive) androidx.compose.foundation.BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f)) else Hairline) {
+    Panel(border = if (anyActive) BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f)) else Hairline) {
         Row(
             Modifier.fillMaxWidth().clickable {
                 view.pulse(Feedback.Tick)
                 expanded = !expanded
-            }.padding(vertical = 5.dp),
+            }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -188,7 +198,7 @@ fun FocusCard(
                 } else {
                     Choices(listOf("Quick", "Pomodoro"), tab, accent) { tab = it }
                     if (tab == 0) {
-                        val presets = listOf(5, 15, 25, 45, 60)
+                        val presets = listOf(5, 15, 25, 45, 60, 90, 120)
                         Choices(presets.map { "${it}m" }, presets.indexOf(minutes), accent) { minutes = presets[it] }
                         Row(
                             Modifier.fillMaxWidth(),
@@ -197,12 +207,23 @@ fun FocusCard(
                         ) {
                             OutlinedButton({ minutes-- }, enabled = minutes > 1, border = HairlineStrong) { Text("−") }
                             Text("$minutes min", style = Counter)
-                            OutlinedButton({ minutes++ }, enabled = minutes < 120, border = HairlineStrong) { Text("+") }
+                            OutlinedButton({ minutes++ }, enabled = minutes < 180, border = HairlineStrong) { Text("+") }
+                        }
+                        OutlinedTextField(
+                            quickLabel,
+                            { quickLabel = it.take(48) },
+                            label = { Text("Intention (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Auto-activate shields during focus", Modifier.weight(1f), fontSize = 13.sp, color = SecondaryText)
+                            Switch(autoShield, { on -> scope.launch { repo.update { it.set("autoShieldFocus", on) } } })
                         }
                         Button(
                             {
                                 scope.launch {
-                                    repo.focus(ctx, null, minutes)
+                                    repo.focus(ctx, null, minutes, quickLabel)
                                     view.pulse(Feedback.Confirm)
                                     expanded = false
                                 }
@@ -223,21 +244,25 @@ fun FocusCard(
                         }
                         OutlinedTextField(
                             pLabel,
-                            { pLabel = it.take(40) },
+                            { pLabel = it.take(48) },
                             label = { Text("Focus label (optional)") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MiniStepper("Focus", "${pFocus}m", { pFocus = (pFocus - 5).coerceAtLeast(10) }, { pFocus = (pFocus + 5).coerceAtMost(90) }, Modifier.weight(1f))
-                            MiniStepper("Break", "${pShort}m", { pShort = (pShort - 1).coerceAtLeast(1) }, { pShort = (pShort + 1).coerceAtMost(30) }, Modifier.weight(1f))
+                            MiniStepper("Focus", "${pFocus}m", { pFocus = (pFocus - 5).coerceAtLeast(1) }, { pFocus = (pFocus + 5).coerceAtMost(180) }, Modifier.weight(1f))
+                            MiniStepper("Break", "${pShort}m", { pShort = (pShort - 1).coerceAtLeast(1) }, { pShort = (pShort + 1).coerceAtMost(60) }, Modifier.weight(1f))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MiniStepper("Long", "${pLong}m", { pLong = (pLong - 5).coerceAtLeast(5) }, { pLong = (pLong + 5).coerceAtMost(45) }, Modifier.weight(1f))
-                            MiniStepper("Cycles", "$pCycles", { pCycles = (pCycles - 1).coerceAtLeast(2) }, { pCycles = (pCycles + 1).coerceAtMost(8) }, Modifier.weight(1f))
+                            MiniStepper("Long", "${pLong}m", { pLong = (pLong - 5).coerceAtLeast(5) }, { pLong = (pLong + 5).coerceAtMost(90) }, Modifier.weight(1f))
+                            MiniStepper("Cycles", "$pCycles", { pCycles = (pCycles - 1).coerceAtLeast(1) }, { pCycles = (pCycles + 1).coerceAtMost(12) }, Modifier.weight(1f))
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Auto-activate shields during focus", Modifier.weight(1f), fontSize = 13.sp, color = SecondaryText)
+                            Switch(autoShield, { on -> scope.launch { repo.update { it.set("autoShieldFocus", on) } } })
                         }
                         Text(
-                            "Earns +${pomodoroRewardMinutes(pFocus)}m pass per completed focus cycle. Shields ${if (prefs.paused) "are currently paused" else "stay active"}.",
+                            "Earns +${pomodoroRewardMinutes(pFocus)}m pass per completed focus cycle (1–180m work). Shields ${if (prefs.paused) if (autoShield) "will unpause for this session" else "are currently paused" else "stay active"}.",
                             color = Muted,
                             fontSize = 12.sp
                         )
@@ -337,12 +362,13 @@ fun DeepFocusOverlay(
         pomo.phase == FocusPhase.LONG_BREAK -> "LONG BREAK"
         pomo.phase == FocusPhase.COMPLETE -> "SESSION COMPLETE"
         isQuick -> "FOCUS"
-        else -> "COMPLETE"
+        else -> "READY"
     }
     val focusHabit = habits.find { it.id == prefs.number("focus") }
     val title = when {
         isPomo -> pomo.label
         focusHabit != null -> focusHabit.title
+        isQuick -> prefs.option("focusLabel").ifBlank { "Deep Focus" }
         else -> "Deep Focus"
     }
 
@@ -362,51 +388,87 @@ fun DeepFocusOverlay(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 18.dp)
+            .safeDrawingPadding(),
+        contentAlignment = Alignment.Center
     ) {
         Column(
-            Modifier.fillMaxSize(),
+            Modifier
+                .fillMaxSize()
+                .widthIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Badge(
-                    if (isPomo) "Cycle ${pomo.currentCycle} of ${pomo.totalCycles}" else "${quickLength}m session",
+                    when {
+                        isPomo -> "Cycle ${pomo.currentCycle} of ${pomo.totalCycles}"
+                        isQuick -> "${quickLength}m session"
+                        else -> "No active timer"
+                    },
                     phaseColor
                 )
                 Spacer(Modifier.weight(1f))
-                TextButton(onMinimize) { Text("Minimize", color = SecondaryText) }
+                TextButton(onMinimize) { Text(if (isPomo || isQuick) "Minimize" else "Close", color = SecondaryText) }
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(phaseTitle, color = phaseColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp)
                 Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = Primary)
 
                 Box(Modifier.size(276.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
                         val s = 12.dp.toPx()
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val outerTickR = size.minDimension / 2f - 2.dp.toPx()
                         drawCircle(Brush.radialGradient(listOf(Color.Transparent, phaseColor.copy(alpha = breathe), Color.Transparent), radius = size.width / 2))
-                        val rect = Size(size.width - 3 * s, size.height - 3 * s)
-                        val offset = Offset(1.5f * s, 1.5f * s)
+                        // Subtle minimalist radial tick marks for 120Hz OLED dial precision.
+                        for (t in 0 until 60) {
+                            val angle = Math.toRadians((t * 6 - 90).toDouble())
+                            val major = t % 5 == 0
+                            val inner = outerTickR - (if (major) 7.dp.toPx() else 3.dp.toPx())
+                            drawLine(
+                                color = if (t / 60f <= progress) phaseColor.copy(alpha = if (major) 0.65f else 0.35f)
+                                else Color(0xFF23232A),
+                                start = Offset(cx + (cos(angle) * inner).toFloat(), cy + (sin(angle) * inner).toFloat()),
+                                end = Offset(cx + (cos(angle) * outerTickR).toFloat(), cy + (sin(angle) * outerTickR).toFloat()),
+                                strokeWidth = if (major) 1.6.dp.toPx() else 1.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        val rect = Size(size.width - 4.2f * s, size.height - 4.2f * s)
+                        val offset = Offset(2.1f * s, 2.1f * s)
                         drawArc(phaseColor.copy(alpha = 0.12f), -90f, 360f, false, offset, rect, style = Stroke(s))
                         for (halo in 1..3) {
                             drawArc(
                                 phaseColor.copy(alpha = 0.045f), -90f, 360f * progress, false, offset, rect,
-                                style = Stroke(s + halo * 7.dp.toPx(), cap = StrokeCap.Round)
+                                style = Stroke(s + halo * 6.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
                         drawArc(phaseColor, -90f, 360f * progress, false, offset, rect, style = Stroke(s, cap = StrokeCap.Round))
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            if (pomo.phase == FocusPhase.COMPLETE || (!isPomo && !isQuick)) "00:00"
-                            else "%02d:%02d".format(seconds / 60, seconds % 60),
-                            style = Counter,
-                            fontSize = 48.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Primary
-                        )
+                        val clock = if (pomo.phase == FocusPhase.COMPLETE || (!isPomo && !isQuick)) "00:00"
+                        else if (seconds >= 3600L) "%d:%02d:%02d".format(seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+                        else "%02d:%02d".format(seconds / 60, seconds % 60)
+                        AnimatedContent(
+                            targetState = clock,
+                            transitionSpec = {
+                                if (reduced) fadeIn(snap()) togetherWith fadeOut(snap())
+                                else fadeIn(tween(140)) togetherWith fadeOut(tween(100))
+                            },
+                            label = "clock"
+                        ) { displayed ->
+                            Text(
+                                displayed,
+                                style = Counter,
+                                fontSize = if (displayed.length > 5) 36.sp else 48.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Primary
+                            )
+                        }
                         Text(
                             when {
                                 pomo.isPaused -> "Paused"
@@ -415,7 +477,7 @@ fun DeepFocusOverlay(
                                 pomo.phase == FocusPhase.LONG_BREAK -> "Well earned rest"
                                 pomo.phase == FocusPhase.COMPLETE -> "${pomo.completedFocusCycles} cycles finished"
                                 isQuick -> "Keep going"
-                                else -> "Pass awarded"
+                                else -> "Start a session in Today"
                             },
                             color = Muted,
                             fontSize = 13.sp
@@ -424,7 +486,7 @@ fun DeepFocusOverlay(
                 }
 
                 if (isPomo) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         for (i in 1..pomo.totalCycles) {
                             val done = i <= pomo.completedFocusCycles
                             val active = i == pomo.currentCycle && pomo.isActive
@@ -448,9 +510,9 @@ fun DeepFocusOverlay(
                 Badge(if (prefs.paused) "Shields paused" else "Shields active", if (prefs.paused) Amber else Muted)
             }
 
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pomo.isActive) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { scope.launch { view.pulse(Feedback.Tick); repo.togglePomodoroPause(ctx) } },
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
@@ -491,7 +553,7 @@ fun DeepFocusOverlay(
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
-                    ) { Text("Done", fontWeight = FontWeight.Bold) }
+                    ) { Text(if (pomo.phase == FocusPhase.COMPLETE) "Done" else "Back to Today", fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -502,7 +564,7 @@ fun DeepFocusOverlay(
             onDismissRequest = { confirmEnd = false },
             containerColor = CardBlack,
             title = { Text("End focus session?") },
-            text = { Text("Completed cycles keep their earned passes. The current unfinished phase will not earn a pass.") },
+            text = { Text("Completed cycles keep their earned passes. Elapsed minutes are logged in your focus history without awarding an unfinished cycle pass.") },
             confirmButton = {
                 TextButton({
                     confirmEnd = false

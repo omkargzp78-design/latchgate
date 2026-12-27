@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,9 +27,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -96,6 +101,7 @@ fun Shields(
     targets: List<Target>,
     rules: List<Rule>,
     events: List<Impulse>,
+    now: Long,
     preview: (Challenge) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -114,6 +120,8 @@ fun Shields(
     }
     fun set(key: String, value: Any) { scope.launch { repo.update { it.set(key, value) } } }
     var studio by rememberSaveable { mutableStateOf(false) }
+    var showCategories by rememberSaveable { mutableStateOf(false) }
+    var showAdaptive by rememberSaveable { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -125,6 +133,44 @@ fun Shields(
     BackHandler(enabled = searching) { closeSearch() }
     var edit by remember { mutableStateOf<Rule?>(null) }
     var limit by remember { mutableIntStateOf(12) }
+    val customCats = remember(p.extra) { p.customCategories() }
+    val cats = remember(customCats) { allCategories(customCats) }
+    val pomo = remember(p.extra) { p.pomodoro() }
+    val quickEnd = p.number("end")
+    val focusLeft = when {
+        pomo.isActive && !pomo.isPaused -> ((pomo.remainingMillis(now) + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+        quickEnd > now -> ((quickEnd - now + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+        else -> null
+    }
+
+    if (showCategories) {
+        CategoriesSheet(repo, p, rules, targets) { showCategories = false }
+    }
+    if (showAdaptive) {
+        AdaptiveStudioSheet(
+            repo = repo,
+            prefs = p,
+            events = events,
+            focusMinutesLeft = focusLeft,
+            onTestRealityCheck = { stats ->
+                showAdaptive = false
+                preview(
+                    Challenge(
+                        rule = Rule("com.instagram.android", stats.appName, Tier.ADAPTIVE),
+                        prefs = p,
+                        events = events.filter { it.timestamp >= dayStart() },
+                        pass = null,
+                        attempt = stats.opensToday,
+                        test = true,
+                        forcedAction = FrictionAction.REALITY_CHECK,
+                        realityStats = stats
+                    )
+                )
+            },
+            onClose = { showAdaptive = false }
+        )
+    }
+
     Column(Modifier.imePadding()) {
         if (!searching) {
             Panel {
@@ -153,7 +199,7 @@ fun Shields(
                         Text("Sentence Gate Studio  ${if (studio) "▴" else "▾"}", fontSize = 18.sp)
                         Text(
                             tones.getOrElse(p.number("tone").toInt()) { tones.first() } +
-                                if (p.on("smart")) " · Escalation on" else "",
+                                if (p.on("smart")) " · Adaptive on" else "",
                             fontSize = 13.sp,
                             color = SecondaryText
                         )
@@ -177,10 +223,10 @@ fun Shields(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Smart escalation", Modifier.weight(1f))
+                            Text("Smart adaptive escalation", Modifier.weight(1f))
                             Switch(p.on("smart"), { set("smart", it) })
                         }
-                        Text("Sentence apps · 1–2 pause, 3–5 one sentence, 6+ two sentences", fontSize = 13.sp, color = SecondaryText)
+                        Text("Uses your configurable Adaptive & Reality Check thresholds below.", fontSize = 13.sp, color = SecondaryText)
                     }
                 }
             }
@@ -198,7 +244,12 @@ fun Shields(
                 if (p.paused) Text("Master Pause is on.", color = Amber)
             }
             Controls(repo, p, targets)
-            Text("APPS", color = Muted, modifier = Modifier.padding(vertical = 8.dp), fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ showCategories = true }, Modifier.weight(1f), border = HairlineStrong) { Text("Categories", color = accent) }
+                OutlinedButton({ showAdaptive = true }, Modifier.weight(1f), border = HairlineStrong) { Text("Adaptive", color = accent) }
+            }
+            Text("APPS", color = Muted, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp), fontSize = 13.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -219,19 +270,24 @@ fun Shields(
         }
         if (query.isNotBlank() && filtered.isEmpty()) Text("No close matches. Try fewer letters.", Modifier.padding(12.dp), color = SecondaryText)
         filtered.take(limit).forEach { r ->
+            val catId = effectiveCategoryId(r.packageName, r.category, r.isSocialTracked)
+            val cat = categoryById(catId, customCats)
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AppIcon(r.packageName)
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(r.appName, Modifier.fillMaxWidth().clickable { focus.clearFocus(); edit = r }, fontSize = 17.sp)
-                        Badge(if (r.isSocialTracked) "Social" else "Excluded", if (r.isSocialTracked) Coral else Muted) {
-                            scope.launch { repo.dao.save(r.copy(isSocialTracked = !r.isSocialTracked)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Badge(if (r.isSocialTracked) "Social" else "Excluded", if (r.isSocialTracked) Coral else Muted) {
+                                scope.launch { repo.dao.save(r.copy(isSocialTracked = !r.isSocialTracked)) }
+                            }
+                            if (cat.id != "NONE") Badge(cat.name, habitColor(cat.colorIndex)) { edit = r }
                         }
                     }
                     Badge(
-                        tiers[r.frictionTier.ordinal],
+                        tiers.getOrElse(r.frictionTier.ordinal) { "Free" },
                         when (r.frictionTier) {
-                            Tier.HABIT_AND_GATE -> accent
+                            Tier.HABIT_AND_GATE, Tier.ADAPTIVE -> accent
                             Tier.SENTENCE_ONLY -> Amber
                             else -> SecondaryText
                         }
@@ -242,21 +298,80 @@ fun Shields(
         if (filtered.size > limit) TextButton({ limit += 15 }) { Text("More apps", color = accent) }
     }
     edit?.let { r ->
+        var selectedCat by remember(r) { mutableStateOf(effectiveCategoryId(r.packageName, r.category, r.isSocialTracked)) }
+        var customAdaptiveOn by remember(r) { mutableStateOf(r.customAdaptive.isNotBlank()) }
+        val baseTh = remember(r, p.extra) { AdaptiveThresholds.parse(r.customAdaptive) ?: p.adaptiveThresholds() }
+        var waitMax by remember(baseTh) { mutableIntStateOf(baseTh.waitMax) }
+        var s1Max by remember(baseTh) { mutableIntStateOf(baseTh.oneSentenceMax) }
+        var s2Max by remember(baseTh) { mutableIntStateOf(baseTh.twoSentenceMax) }
+
         AlertDialog(
             onDismissRequest = { edit = null },
             containerColor = CardBlack,
             title = { Text(r.appName) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Friction rule (marks individual override)", color = Muted, fontSize = 12.sp)
                     tiers.forEachIndexed { i, label ->
                         TextButton({
-                            scope.launch { repo.dao.save(r.copy(frictionTier = Tier.entries[i], activePassExpiresAt = 0, wallExpiry = 0)) }
+                            val customRaw = if (customAdaptiveOn) AdaptiveThresholds(waitMax, s1Max, s2Max, baseTh.cooldownMinutes, baseTh.cooldownStep, baseTh.cooldownEnabled).serialize() else ""
+                            scope.launch {
+                                repo.dao.save(
+                                    r.copy(
+                                        frictionTier = Tier.entries[i],
+                                        category = selectedCat,
+                                        hasTierOverride = true,
+                                        customAdaptive = customRaw,
+                                        activePassExpiresAt = 0,
+                                        wallExpiry = 0
+                                    )
+                                )
+                            }
                             edit = null
                         }) { Text(label, color = if (i == r.frictionTier.ordinal) accent else Primary) }
                     }
+                    HorizontalDivider(color = Muted.copy(alpha = 0.2f))
+                    Text("Category", color = Muted, fontSize = 12.sp)
+                    Choices(cats.map { it.name }, cats.indexOfFirst { it.id == selectedCat }.coerceAtLeast(0), accent) { idx ->
+                        selectedCat = cats[idx].id
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(customAdaptiveOn, { customAdaptiveOn = it })
+                        Text("Custom adaptive thresholds", fontSize = 13.sp)
+                    }
+                    if (customAdaptiveOn) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("3s bump max: $waitMax", fontSize = 12.sp, color = SecondaryText)
+                            Row {
+                                TextButton({ waitMax = (waitMax - 1).coerceAtLeast(0) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("−") }
+                                TextButton({ waitMax = (waitMax + 1).coerceAtMost(20); s1Max = maxOf(s1Max, waitMax); s2Max = maxOf(s2Max, s1Max) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("+") }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("1-sentence max: $s1Max", fontSize = 12.sp, color = SecondaryText)
+                            Row {
+                                TextButton({ s1Max = (s1Max - 1).coerceAtLeast(waitMax) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("−") }
+                                TextButton({ s1Max = (s1Max + 1).coerceAtMost(40); s2Max = maxOf(s2Max, s1Max) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("+") }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("2-sentence max: $s2Max", fontSize = 12.sp, color = SecondaryText)
+                            Row {
+                                TextButton({ s2Max = (s2Max - 1).coerceAtLeast(s1Max) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("−") }
+                                TextButton({ s2Max = (s2Max + 1).coerceAtMost(60) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(30.dp)) { Text("+") }
+                            }
+                        }
+                    }
                 }
             },
-            confirmButton = { TextButton({ edit = null }) { Text("Cancel", color = Primary) } }
+            confirmButton = {
+                TextButton({
+                    val customRaw = if (customAdaptiveOn) AdaptiveThresholds(waitMax, s1Max, s2Max, baseTh.cooldownMinutes, baseTh.cooldownStep, baseTh.cooldownEnabled).serialize() else ""
+                    scope.launch { repo.dao.save(r.copy(category = selectedCat, customAdaptive = customRaw)) }
+                    edit = null
+                }) { Text("Save", color = accent) }
+            },
+            dismissButton = { TextButton({ edit = null }) { Text("Cancel", color = Primary) } }
         )
     }
 }
@@ -268,6 +383,7 @@ fun Insights(
     rules: List<Rule>,
     habits: List<Habit>,
     completions: List<HabitCompletion>,
+    focusSessions: List<FocusSession>,
     today: LocalDate,
     edit: () -> Unit
 ) {
@@ -277,11 +393,36 @@ fun Insights(
     val list = events.filter { avg || it.timestamp >= todayStart }
     fun count(t: EventType) = list.count { it.type == t }
     fun value(n: Int) = if (avg) "%.1f".format(n / 7.0) else n.toString()
+
+    val hours = IntArray(24)
+    list.filter { it.type == EventType.SOCIAL_INTERCEPTED || it.type == EventType.SHORT_FORM_BLOCKED }.forEach {
+        hours[Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).hour]++
+    }
+    val peak = hours.maxOrNull() ?: 0
+    fun hour(h: Int) = "${if (h % 12 == 0) 12 else h % 12}" + if (h < 12) "A" else "P"
+    val peakLabel = if (peak > 0) hour(hours.indexOf(peak)) else null
+
+    val won = count(EventType.SOCIAL_BAILED)
+    val lost = count(EventType.SOCIAL_OPENED)
+    val winRatePct = if (won + lost == 0) null else ((won * 100f) / (won + lost)).roundToInt()
+
+    val focusRecords = remember(focusSessions) { focusSessions.map { FocusRecord(it.dateKey, it.completedMinutes, it.completed) } }
+    val focusSummary = remember(focusRecords, today) { summarizeFocus(focusRecords, today) }
+    val datesByHabit = remember(completions) {
+        completions.mapNotNull { c -> parseDateKey(c.dateKey)?.let { c.habitId to it } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, items) -> items.toSet() }
+    }
+    val habitConsistency7d = remember(habits, datesByHabit, today) {
+        computeOverallConsistencyPercent(habits.map { HabitConsistencyInput(it.daysMask, datesByHabit[it.id].orEmpty()) }, today, 7)
+    }
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Insights", Modifier.weight(1f), fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Choices(listOf("Today", "7-Day Avg"), if (avg) 1 else 0, accent) { avg = it == 1 }
     }
-    Spacer(Modifier.height(15.dp))
+    Spacer(Modifier.height(12.dp))
+    WeeklySummaryCard(focusSummary, habitConsistency7d, winRatePct, peakLabel)
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf("Phone Unlocks", "Short-Form", "Social Taps").forEachIndexed { i, label ->
             val n = count(EventType.entries[i])
@@ -304,8 +445,6 @@ fun Insights(
             }
         }
     }
-    val won = count(EventType.SOCIAL_BAILED)
-    val lost = count(EventType.SOCIAL_OPENED)
     val ratio = won.toFloat() / (won + lost).coerceAtLeast(1)
     Panel {
         Text(
@@ -323,16 +462,12 @@ fun Insights(
             Text("${value(lost)} Opened", color = Amber)
         }
     }
+    FocusInsightsCard(focusSessions, today)
+    HabitConsistencyCard(habits, completions, today)
     ContributionCalendarCard(completions = completions, habits = habits, today = today, weeks = 16)
-    ScreenTime(p, avg, today)
-    val hours = IntArray(24)
-    list.filter { it.type == EventType.SOCIAL_INTERCEPTED || it.type == EventType.SHORT_FORM_BLOCKED }.forEach {
-        hours[Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).hour]++
-    }
+    ScreenTime(p, avg, today, rules)
     var selected by remember { mutableIntStateOf(-1) }
     val view = LocalView.current
-    val peak = hours.maxOrNull() ?: 0
-    fun hour(h: Int) = "${if (h % 12 == 0) 12 else h % 12}" + if (h < 12) "A" else "P"
     Panel {
         Text("24-Hour Danger Heatmap", fontSize = 18.sp)
         Text(
@@ -341,7 +476,7 @@ fun Insights(
                 peak > 0 -> "Peak · ${hour(hours.indexOf(peak))}"
                 else -> "No impulses recorded"
             },
-            color = SecondaryText
+            color = if (selected >= 0) accent else SecondaryText
         )
         fun pick(x: Float, w: Int) {
             val h = (x * 24 / w).toInt().coerceIn(0, 23)

@@ -4,4 +4,6 @@
     <string name="widget_progress_desc">Daily habit ring, streak, pass balance and active focus status.</string>
     <string name="widget_checklist_label">LatchGate Today’s Habits</string>
     <string name="widget_checklist_desc">Interactive checklist of habits scheduled for today.</string>
+    <string name="tile_focus_label">Start focus</string>
+    <string name="tile_shields_label">LatchGate shields</string>
 </resources>

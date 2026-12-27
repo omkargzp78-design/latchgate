@@ -128,10 +128,13 @@ class GateModel(app: android.app.Application) : AndroidViewModel(app) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val deepFocusSignal = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val startTab = intent?.getStringExtra(EXTRA_START_TAB)
+        val openDeep = intent?.getBooleanExtra(EXTRA_OPEN_DEEP_FOCUS, false) == true
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -141,7 +144,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 Surface(Modifier.fillMaxSize(), color = Color.Black) {
                     Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
-                        Root(initialTab = startTab)
+                        Root(initialTab = startTab, openDeepFocusInitially = openDeep, deepFocusSignal = deepFocusSignal)
                     }
                 }
             }
@@ -151,15 +154,24 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_DEEP_FOCUS, false)) {
+            deepFocusSignal.value += 1
+        }
     }
 
     companion object {
         const val EXTRA_START_TAB = "start_tab"
+        const val EXTRA_OPEN_DEEP_FOCUS = "open_deep_focus"
     }
 }
 
 @Composable
-private fun Root(initialTab: String? = null, model: GateModel = viewModel()) {
+private fun Root(
+    initialTab: String? = null,
+    openDeepFocusInitially: Boolean = false,
+    deepFocusSignal: MutableStateFlow<Int>? = null,
+    model: GateModel = viewModel()
+) {
     val state by model.state.collectAsStateWithLifecycle()
     val prefs = state.prefs
     val accent = accentFor(prefs)
@@ -179,6 +191,8 @@ private fun Root(initialTab: String? = null, model: GateModel = viewModel()) {
                     state = state,
                     model = model,
                     initialTab = initialTab,
+                    openDeepFocusInitially = openDeepFocusInitially,
+                    deepFocusSignal = deepFocusSignal,
                     pause = { model.update { it.copy(paused = !it.paused) } },
                     replay = { replay = true }
                 )
@@ -197,6 +211,8 @@ private fun Shell(
     state: HomeState,
     model: GateModel,
     initialTab: String?,
+    openDeepFocusInitially: Boolean,
+    deepFocusSignal: MutableStateFlow<Int>?,
     pause: () -> Unit,
     replay: () -> Unit
 ) {
@@ -216,6 +232,9 @@ private fun Shell(
     val completionsSince = remember(day) { day.minusWeeks(20).toString() }
     val completions by remember(repo, completionsSince) { repo.dao.completionsSince(completionsSince) }
         .collectAsStateWithLifecycle(emptyList())
+    val focusSince = remember(day) { day.minusDays(29).toString() }
+    val focusSessions by remember(repo, focusSince) { repo.dao.focusSessionsSince(focusSince) }
+        .collectAsStateWithLifecycle(emptyList())
     val owner = LocalLifecycleOwner.current
 
     LaunchedEffect(initialTab) {
@@ -233,6 +252,9 @@ private fun Shell(
                     delay(30000)
                 }
             }
+            launch {
+                FocusNotification.update(context, repo.preferences.first())
+            }
             while (isActive) {
                 now = System.currentTimeMillis()
                 val cur = repo.preferences.first()
@@ -248,7 +270,11 @@ private fun Shell(
 
     val prefs = state.prefs ?: return
     var wallet by rememberSaveable { mutableStateOf(false) }
-    var deepFocus by rememberSaveable { mutableStateOf(false) }
+    var deepFocus by rememberSaveable { mutableStateOf(openDeepFocusInitially) }
+    val signalTick = deepFocusSignal?.collectAsStateWithLifecycle()?.value ?: 0
+    LaunchedEffect(signalTick) {
+        if (signalTick > 0) deepFocus = true
+    }
     var preview by remember { mutableStateOf<Challenge?>(null) }
 
     if (wallet) PassWallet(ledger, habits, rules, now) { wallet = false }
@@ -315,8 +341,8 @@ private fun Shell(
                         when (name) {
                             "Today" -> Today(repo, habits, completions, ledger, day, now, prefs, { deepFocus = true }, replay)
                             "Habits" -> Habits(repo, habits, completions, targets, prefs, day)
-                            "Shields" -> Shields(repo, prefs, targets, rules, events) { preview = it }
-                            else -> Insights(prefs, events, rules, habits, completions, day) { nav.navigate("Shields") }
+                            "Shields" -> Shields(repo, prefs, targets, rules, events, now) { preview = it }
+                            else -> Insights(prefs, events, rules, habits, completions, focusSessions, day) { nav.navigate("Shields") }
                         }
                     }
                 }

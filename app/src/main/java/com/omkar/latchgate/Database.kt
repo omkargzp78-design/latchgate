@@ -5,11 +5,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 enum class Category { FOCUS_TIMER, GOOD_APP, HEALTH, DEV_CUSTOM, MANUAL }
-enum class Tier { HABIT_AND_GATE, SENTENCE_ONLY, SPEED_BUMP_3S, FREE }
+// Always append new values to preserve existing persisted enum names and order.
+enum class Tier { HABIT_AND_GATE, SENTENCE_ONLY, SPEED_BUMP_3S, FREE, ADAPTIVE }
 enum class EventType { PHONE_UNLOCK, SHORT_FORM_BLOCKED, SOCIAL_INTERCEPTED, SOCIAL_BAILED, SOCIAL_OPENED }
 
 @Entity(tableName = "habits")
@@ -41,6 +41,30 @@ data class HabitCompletion(
     val completedAt: Long
 )
 
+@Entity(
+    tableName = "focus_sessions",
+    indices = [
+        Index("startedAt"),
+        Index("dateKey"),
+        Index(value = ["sessionKey"], unique = true)
+    ]
+)
+data class FocusSession(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionKey: String,
+    val label: String,
+    val mode: String,
+    val plannedMinutes: Int,
+    val completedMinutes: Int,
+    val cyclesCompleted: Int,
+    val totalCycles: Int,
+    val rewardMinutes: Int,
+    val startedAt: Long,
+    val endedAt: Long,
+    val dateKey: String,
+    val completed: Boolean
+)
+
 @Entity(tableName = "token_ledger")
 data class Entry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -63,7 +87,10 @@ data class Rule(
     val isSocialTracked: Boolean = packageName in socialDefaults,
     val activePassExpiresAt: Long = 0,
     val wallExpiry: Long = 0,
-    val bootCount: Int = -1
+    val bootCount: Int = -1,
+    @ColumnInfo(defaultValue = "'NONE'") val category: String = "NONE",
+    @ColumnInfo(defaultValue = "0") val hasTierOverride: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val customAdaptive: String = ""
 )
 
 @Entity(tableName = "impulse_events", indices = [Index("timestamp")])
@@ -86,6 +113,18 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `app_rules` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'NONE'")
+        db.execSQL("ALTER TABLE `app_rules` ADD COLUMN `hasTierOverride` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `app_rules` ADD COLUMN `customAdaptive` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `focus_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionKey` TEXT NOT NULL, `label` TEXT NOT NULL, `mode` TEXT NOT NULL, `plannedMinutes` INTEGER NOT NULL, `completedMinutes` INTEGER NOT NULL, `cyclesCompleted` INTEGER NOT NULL, `totalCycles` INTEGER NOT NULL, `rewardMinutes` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, `dateKey` TEXT NOT NULL, `completed` INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_sessions_startedAt` ON `focus_sessions` (`startedAt`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_sessions_dateKey` ON `focus_sessions` (`dateKey`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_focus_sessions_sessionKey` ON `focus_sessions` (`sessionKey`)")
+    }
+}
+
 private fun localDateKey(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toString()
 
@@ -94,6 +133,7 @@ interface GateDao {
     @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC") fun habits(): Flow<List<Habit>>
     @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC") suspend fun allHabits(): List<Habit>
     @Query("SELECT * FROM app_rules ORDER BY appName") fun rules(): Flow<List<Rule>>
+    @Query("SELECT * FROM app_rules ORDER BY appName") suspend fun allRules(): List<Rule>
     @Query("SELECT * FROM impulse_events WHERE timestamp >= :since ORDER BY timestamp")
     fun events(since: Long): Flow<List<Impulse>>
     @Query("SELECT COALESCE(SUM(deltaPasses),0) FROM token_ledger") fun passes(): Flow<Int>
@@ -112,6 +152,10 @@ interface GateDao {
     suspend fun completionsSinceList(sinceDate: String): List<HabitCompletion>
     @Query("SELECT * FROM habit_completions ORDER BY dateKey ASC")
     suspend fun allCompletions(): List<HabitCompletion>
+    @Query("SELECT * FROM focus_sessions WHERE dateKey >= :sinceDate ORDER BY endedAt DESC")
+    fun focusSessionsSince(sinceDate: String): Flow<List<FocusSession>>
+    @Query("SELECT * FROM focus_sessions ORDER BY endedAt DESC")
+    suspend fun allFocusSessions(): List<FocusSession>
     @Query("SELECT EXISTS(SELECT 1 FROM token_ledger WHERE reason=:reason)") suspend fun rewarded(reason: String): Boolean
     @Query("DELETE FROM habits WHERE id=:id") suspend fun remove(id: Long)
     @Query("UPDATE habits SET currentValue=0, isCompletedToday=0 WHERE lastSyncedAt < :day AND (currentValue>0 OR isCompletedToday=1)")
@@ -120,6 +164,10 @@ interface GateDao {
     suspend fun setSortOrder(id: Long, sortOrder: Int)
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM habits")
     suspend fun nextSortOrder(): Int
+    @Query("UPDATE app_rules SET frictionTier=:tier, activePassExpiresAt=0, wallExpiry=0 WHERE packageName=:pkg")
+    suspend fun setBulkTier(pkg: String, tier: Tier)
+    @Query("UPDATE app_rules SET category='NONE' WHERE category=:categoryId")
+    suspend fun clearCategory(categoryId: String)
     @Query("SELECT * FROM habits WHERE ruleGroupId=1 AND isCompletedToday=1 AND lastSyncedAt>=:day")
     suspend fun grouped(day: Long): List<Habit>
     @Query("SELECT durationMinutes FROM token_ledger GROUP BY durationMinutes HAVING SUM(deltaPasses)>0 ORDER BY durationMinutes LIMIT 1")
@@ -127,6 +175,14 @@ interface GateDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun recordCompletion(completion: HabitCompletion)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun recordFocusSession(session: FocusSession)
+
+    @Transaction
+    suspend fun applyBulkCategoryTier(packages: List<String>, tier: Tier) {
+        packages.forEach { setBulkTier(it, tier) }
+    }
 
     @Transaction
     suspend fun create(habit: Habit): Long {
@@ -200,15 +256,12 @@ interface GateDao {
     @Transaction
     suspend fun backfillVerifiedCompletions() {
         val zone = ZoneId.systemDefault()
-        // Import only habits explicitly completed with a real timestamp.
         allHabits().forEach { h ->
             if (h.isCompletedToday && h.lastSyncedAt > 0L) {
                 val dateKey = Instant.ofEpochMilli(h.lastSyncedAt).atZone(zone).toLocalDate().toString()
                 recordCompletion(HabitCompletion(habitId = h.id, dateKey = dateKey, completedAt = h.lastSyncedAt))
             }
         }
-        // Import only verifiable per-habit ledger entries ("habit/<id>/<dayMillis>").
-        // Group rewards ("group/<day>") are intentionally skipped to avoid fabricating history.
         earnedLedger().forEach { entry ->
             if (!entry.reason.startsWith("habit/")) return@forEach
             val parts = entry.reason.split('/')
@@ -229,8 +282,8 @@ interface GateDao {
 }
 
 @Database(
-    entities = [Habit::class, HabitCompletion::class, Entry::class, Rule::class, Impulse::class],
-    version = 2,
+    entities = [Habit::class, HabitCompletion::class, FocusSession::class, Entry::class, Rule::class, Impulse::class],
+    version = 3,
     exportSchema = true
 )
 abstract class GateDatabase : RoomDatabase() {

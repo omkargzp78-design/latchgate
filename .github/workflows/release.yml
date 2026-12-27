@@ -50,6 +50,7 @@ jobs:
           java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/SearchTest.java
           java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/Beta4Test.java
           java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/Beta5Test.java
+          java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/Beta6Test.java
       - name: Sign tagged releases
         if: startsWith(github.ref, 'refs/tags/')
         env:
@@ -71,7 +72,7 @@ jobs:
           name: unsigned-release
           path: |
             app/build/outputs/apk/release/app-release-unsigned.apk
-            app/schemas/com.omkar.latchgate.GateDatabase/2.json
+            app/schemas/com.omkar.latchgate.GateDatabase/3.json
       - name: Publish beta
         if: startsWith(github.ref, 'refs/tags/')
         env:

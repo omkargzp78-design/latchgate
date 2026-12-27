@@ -88,6 +88,7 @@ class Monitor : Service() {
         )
         startForeground(42, notification("Starting shields"))
         Signals.running.value = true
+        TileSync.refresh(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
         }
@@ -160,6 +161,34 @@ class Monitor : Service() {
         if (lastTimer >= 0) { lastTimer = -1; status(if (paused) "Shields paused" else "Monitoring active") }
     }
 
+    private fun todayMinutesFor(pkg: String): Int? {
+        if (!usageAllowed()) return null
+        return runCatching {
+            val start = dayStart()
+            val now = System.currentTimeMillis()
+            val events = getSystemService(UsageStatsManager::class.java).queryEvents(start, now) ?: return null
+            val evt = UsageEvents.Event()
+            var openedAt: Long? = null
+            var total = 0L
+            while (events.hasNextEvent()) {
+                events.getNextEvent(evt)
+                when (evt.eventType) {
+                    1 -> if (evt.packageName == pkg && openedAt == null) openedAt = evt.timeStamp
+                    2 -> if (evt.packageName == pkg && openedAt != null) {
+                        total += (evt.timeStamp - openedAt!!).coerceAtLeast(0L)
+                        openedAt = null
+                    }
+                    16, 17, 26 -> if (openedAt != null) {
+                        total += (evt.timeStamp - openedAt!!).coerceAtLeast(0L)
+                        openedAt = null
+                    }
+                }
+            }
+            if (openedAt != null) total += (now - openedAt!!).coerceAtLeast(0L)
+            (total / 60_000L).toInt()
+        }.getOrNull()
+    }
+
     private suspend fun inspect(pkg: String) {
         val changed = pkg != current
         if (changed) { clear(); current = pkg }
@@ -181,7 +210,6 @@ class Monitor : Service() {
             return
         }
         val left = r.remaining(this)
-        // Avoid inflating intercept stats when switching back into an already-unlocked pass session.
         if (changed && r.isSocialTracked && left <= 0) {
             dao.record(Impulse(type = EventType.SOCIAL_INTERCEPTED, packageName = pkg))
         }
@@ -203,10 +231,50 @@ class Monitor : Service() {
         expires = false
         if (ended) { pill.clear(); lastTimer = -1; status("Session ended") }
         val prefs = repo.preferences.first()
-        val key = "attempt/$pkg"
-        val attempt = if (prefs.number("day/$pkg") == dayStart()) prefs.number(key).toInt() + 1 else 1
-        repo.update { it.set(key, attempt).set("day/$pkg", dayStart()) }
-        val c = Challenge(r, prefs, dao.events(dayStart()).first(), dao.nextPass(), attempt, ended)
+        val now = System.currentTimeMillis()
+        val todayMs = dayStart()
+        val sameDay = prefs.number("day/$pkg") == todayMs
+        val thresholds = AdaptiveThresholds.parse(r.customAdaptive) ?: prefs.adaptiveThresholds()
+        val attemptResult = nextAdaptiveAttempt(
+            previousEffective = prefs.number("attempt/$pkg").toInt(),
+            previousRawOpens = prefs.number("rawOpens/$pkg").toInt().takeIf { it > 0 } ?: prefs.number("attempt/$pkg").toInt(),
+            lastVisitMillis = prefs.number("lastVisit/$pkg"),
+            sameDay = sameDay,
+            nowMillis = now,
+            thresholds = thresholds
+        )
+        repo.update {
+            it.set("attempt/$pkg", attemptResult.effectiveAttempt)
+                .set("rawOpens/$pkg", attemptResult.rawDailyOpens)
+                .set("lastVisit/$pkg", now)
+                .set("day/$pkg", todayMs)
+        }
+        val todayEvents = dao.events(todayMs).first()
+        val pomo = prefs.pomodoro()
+        val quickEnd = prefs.number("end")
+        val focusLeft = when {
+            pomo.isActive && !pomo.isPaused -> ((pomo.remainingMillis(now) + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+            quickEnd > now -> ((quickEnd - now + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+            else -> null
+        }
+        val minsToday = withContext(Dispatchers.IO) { todayMinutesFor(pkg) }
+        val realityStats = RealityStats(
+            appName = r.appName,
+            opensToday = attemptResult.rawDailyOpens,
+            minutesToday = minsToday,
+            unlocksToday = todayEvents.count { it.type == EventType.PHONE_UNLOCK },
+            shortFormToday = todayEvents.count { it.type == EventType.SHORT_FORM_BLOCKED },
+            activeFocusMinutesLeft = focusLeft
+        )
+        val c = Challenge(
+            rule = r,
+            prefs = prefs,
+            events = todayEvents,
+            pass = dao.nextPass(),
+            attempt = attemptResult.effectiveAttempt,
+            expired = ended,
+            realityStats = realityStats
+        )
         if (pkg != current || paused || locked() || !awake.value || !Settings.canDrawOverlays(this)) return
         show(c)
     }
@@ -275,6 +343,7 @@ class Monitor : Service() {
 
     override fun onDestroy() {
         Signals.running.value = false
+        TileSync.refresh(this)
         scope.cancel()
         pill.clear()
         hide()

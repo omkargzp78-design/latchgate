@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -44,6 +46,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -54,6 +57,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,28 +86,43 @@ data class Challenge(
     val pass: Int?,
     val attempt: Int,
     val expired: Boolean = false,
-    val test: Boolean = false
+    val test: Boolean = false,
+    val forcedAction: FrictionAction? = null,
+    val realityStats: RealityStats? = null
 ) {
     val name = rule.appName
+    val resolvedAction: FrictionAction? = when {
+        forcedAction != null -> forcedAction
+        rule.frictionTier == Tier.ADAPTIVE || (rule.frictionTier == Tier.SENTENCE_ONLY && prefs.on("smart")) -> {
+            val th = AdaptiveThresholds.parse(rule.customAdaptive) ?: prefs.adaptiveThresholds()
+            resolveFriction(attempt, th)
+        }
+        else -> null
+    }
+
     val mode = when {
+        test && forcedAction == FrictionAction.REALITY_CHECK -> "reality"
         test -> "type"
         expired -> "end"
         rule.frictionTier == Tier.HABIT_AND_GATE -> "token"
-        rule.frictionTier == Tier.SPEED_BUMP_3S || prefs.on("smart") && attempt <= 2 -> "wait"
+        rule.frictionTier == Tier.SPEED_BUMP_3S -> "wait"
+        resolvedAction == FrictionAction.WAIT_3S -> "wait"
+        resolvedAction == FrictionAction.REALITY_CHECK -> "reality"
         else -> "type"
     }
 
     fun sentence(): String {
         fun n(t: EventType) = events.count { it.type == t }
-        val live = "I have unlocked my phone ${n(EventType.PHONE_UNLOCK)} times today, tried short videos ${n(EventType.SHORT_FORM_BLOCKED)} times, and tapped social apps ${n(EventType.SOCIAL_INTERCEPTED)} times, yet I am opening $name anyway."
-        val line = when (prefs.number("tone").toInt()) {
-            1 -> "I am choosing to spend five minutes on $name. I will stop when my time is up."
-            2 -> "Apparently my thumb has plans for $name again. This time I am choosing for myself."
-            3 -> prefs.option("custom").trim().ifBlank { live }
-            else -> live
-        }
-        return (line + if (prefs.on("smart") && attempt >= 6) " I will put my phone down when this session ends." else "")
-            .replace(Regex("\\s+"), " ").trim()
+        val two = resolvedAction == FrictionAction.SENTENCE_2
+        return renderGateSentence(
+            toneIndex = prefs.number("tone").toInt(),
+            appName = name,
+            unlocks = n(EventType.PHONE_UNLOCK),
+            shorts = n(EventType.SHORT_FORM_BLOCKED),
+            socials = n(EventType.SOCIAL_INTERCEPTED),
+            customTemplate = prefs.option("custom"),
+            twoSentences = two
+        )
     }
 }
 
@@ -121,7 +140,10 @@ fun Gate(c: Challenge, bail: () -> Unit, enter: (Int?, Int?) -> Unit) {
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val clock = remember { Animatable(0f) }
-    LaunchedEffect(mode) { if (mode == "wait") clock.animateTo(1f, tween(3000, easing = LinearEasing)) }
+    LaunchedEffect(mode) {
+        if (mode == "wait") { clock.snapTo(0f); clock.animateTo(1f, tween(3000, easing = LinearEasing)) }
+        else if (mode == "reality") { clock.snapTo(0f); clock.animateTo(1f, tween(5000, easing = LinearEasing)) }
+    }
     val base = Modifier.fillMaxSize().background(if (mode == "end") Color.Black.copy(0.52f) else Color.Black)
         .safeDrawingPadding().imePadding()
     Box(base, contentAlignment = Alignment.BottomCenter) {
@@ -147,7 +169,6 @@ fun Gate(c: Challenge, bail: () -> Unit, enter: (Int?, Int?) -> Unit) {
                 var input by remember { mutableStateOf<EditText?>(null) }
                 LaunchedEffect(input) {
                     val field = input ?: return@LaunchedEffect
-                    // WindowManager may attach the overlay before it has input focus.
                     repeat(20) {
                         withFrameNanos { }
                         if (field.isAttachedToWindow && field.hasWindowFocus() && field.requestFocus()) {
@@ -215,6 +236,63 @@ fun Gate(c: Challenge, bail: () -> Unit, enter: (Int?, Int?) -> Unit) {
                 if (ready) Button({ enter(5, reason) }, Modifier.fillMaxWidth()) { Text(if (c.test) "Finish test" else "Enter ${c.name} (5 mins)") }
                 OutlinedButton(bail, Modifier.fillMaxWidth().heightIn(min = 50.dp), border = HairlineStrong) {
                     Text(if (c.test) "Exit test" else "Never mind, Close App", color = Primary)
+                }
+            } else if (mode == "reality") {
+                val stats = c.realityStats ?: RealityStats(
+                    appName = c.name,
+                    opensToday = c.attempt,
+                    minutesToday = null,
+                    unlocksToday = c.events.count { it.type == EventType.PHONE_UNLOCK },
+                    shortFormToday = c.events.count { it.type == EventType.SHORT_FORM_BLOCKED },
+                    activeFocusMinutesLeft = null
+                )
+                val message = renderRealityCheck(c.prefs.realityTone(), c.prefs.option("realityCustom"), stats)
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+                ) {
+                    AppIcon(c.rule.packageName, true)
+                    Badge("Reality check · Visit #${stats.opensToday}", Amber)
+                    Text(
+                        message,
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(CardBlack)
+                            .border(Hairline, RoundedCornerShape(16.dp))
+                            .padding(18.dp),
+                        fontSize = 19.sp,
+                        lineHeight = 28.sp,
+                        textAlign = TextAlign.Center,
+                        color = Primary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Badge("${stats.opensToday} opens today", SecondaryText)
+                        stats.minutesToday?.takeIf { it > 0 }?.let { Badge("${it}m est.", Amber) }
+                    }
+                    stats.activeFocusMinutesLeft?.takeIf { it > 0 }?.let {
+                        Badge("Focus active · ${it}m left", accent)
+                    }
+                    LinearProgressIndicator({ clock.value }, Modifier.fillMaxWidth(0.7f), color = accent, trackColor = CellEmpty)
+                }
+                Button(
+                    bail,
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+                ) {
+                    Text(if (c.test) "Exit preview" else if ((stats.activeFocusMinutesLeft ?: 0) > 0) "Return to Focus" else "Close App", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    { if (c.test) bail() else mode = "type" },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    enabled = c.test || clock.value >= 1f,
+                    border = HairlineStrong
+                ) {
+                    Text(
+                        if (c.test) "Done" else if (clock.value < 1f) "Pause ${((1f - clock.value) * 5).toInt() + 1}s to continue" else "Continue intentionally (type 1 sentence)",
+                        color = if (c.test || clock.value >= 1f) Primary else Muted
+                    )
                 }
             } else {
                 Column(
