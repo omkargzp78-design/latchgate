@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.0-beta.4](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.4)
+
+Android version code 4.
+
+- Add weekday and overnight schedules for selected apps.
+- Add a movable countdown, optional 30-second vibration and skippable opening prompts.
+- Show estimated foreground time, most-used apps, opens, hourly patterns and focus records.
+- Review permission status and customize button color, feedback and motion in Shields.
+
 ## [1.0.0-beta.3](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.3)
 
 Android version code 3.

@@ -64,8 +64,36 @@ def edit_name():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
 
 
+def reveal(text):
+    for _ in range(6):
+        time.sleep(.8)
+        if any(n.get("text")==text for n in nodes_now()):
+            return
+        adb("shell", "input", "swipe", "700", "1670", "700", "1150", "600")
+    raise RuntimeError("Could not scroll to " + text)
+
+
+def switch_on(text):
+    reveal(text)
+    label=next(n for n in nodes_now() if n.get("text")==text)
+    x,y,r,b=map(int,re.findall(r"\d+",label.get("bounds")))
+    for node in nodes_now():
+        if node.get("checkable")!="true":
+            continue
+        l,t,right,bottom=map(int,re.findall(r"\d+",node.get("bounds")))
+        if t <= (y+b)//2 <= bottom:
+            if node.get("checked")!="true":
+                adb("shell","input","tap",str((l+right)//2),str((t+bottom)//2))
+            return
+    raise RuntimeError("No switch for "+text)
+
+
 try:
+    assert adb("shell","getprop","ro.kernel.qemu").strip()==b"1", "CI emulator only"
     adb("install", str(next(pathlib.Path(".").glob("*.apk"))))
+    adb("shell","appops","set",pkg,"GET_USAGE_STATS","allow")
+    adb("shell","appops","set",pkg,"SYSTEM_ALERT_WINDOW","allow")
+    adb("shell","pm","grant",pkg,"android.permission.POST_NOTIFICATIONS")
     adb("shell", "wm", "size", "1080x2400")
     adb("shell", "wm", "density", "420")
     adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
@@ -131,6 +159,40 @@ try:
     capture("gate_without_keyboard")
     tap("Exit test")
     check_text("Shields")
+    tap("Insights")
+    reveal("Screen time")
+    adb("shell","input","swipe","720","1650","720","1080","500")
+    capture("screen_time")
+    tap("Shields")
+    reveal("Schedules")
+    tap("Schedules")
+    capture("schedules")
+    tap("Choose apps")
+    capture("routine_editor")
+    tap("Cancel")
+    tap("Done")
+    reveal("Settings")
+    tap("Settings")
+    switch_on("Floating countdown")
+    switch_on("Ask why before entry")
+    capture("settings")
+    tap("Done")
+    switch_on("App monitoring")
+    reveal("Clock")
+    tap("Clock")
+    tap("3s Bump")
+    time.sleep(3)
+    adb("shell","am","start","-a","android.intent.action.SHOW_ALARMS")
+    time.sleep(3)
+    check_text("Why are you opening this app?")
+    tap("Take a break")
+    time.sleep(4)
+    tap("5m")
+    time.sleep(3)
+    assert b"ty=APPLICATION_OVERLAY" in adb("shell","dumpsys","window","windows")
+    adb("shell","input","keyevent","KEYCODE_HOME")
+    time.sleep(3)
+    assert not any(n.get("package")==pkg for n in nodes_now())
 except Exception:
     print(adb("logcat", "-b", "crash", "-d").decode()[-5000:])
     raise

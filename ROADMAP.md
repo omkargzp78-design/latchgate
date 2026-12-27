@@ -9,8 +9,7 @@ These are development priorities. The [changelog](CHANGELOG.md) lists what has s
 
 ## Planned
 
-- Intentional opening prompts, optional session timers and reversible schedules.
-- Per-app trends, weekly comparisons and home screen widgets.
+- Home screen widgets and longer-term habit trends.
 - NFC check-ins and user-controlled encrypted backups.
 
 Proposals should keep personal data on the device, preserve the ability to leave a gate and work without an account.

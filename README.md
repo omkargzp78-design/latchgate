@@ -8,7 +8,7 @@ Android 9+ · Local storage · No account required
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7452ff) ![Compose](https://img.shields.io/badge/Jetpack-Compose-38bdf8) ![OLED](https://img.shields.io/badge/OLED-000000-black) ![Offline](https://img.shields.io/badge/Internet_permission-none-22c55e) ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.3/LatchGate-v1.0.0-beta.3.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.3) · [Changelog](CHANGELOG.md)
+[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.4/LatchGate-v1.0.0-beta.4.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.4) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -41,6 +41,14 @@ Use the signed APK on Android 9 or later. A previous debug install uses a differ
 5. Grant Usage access for foreground events and app goals. Display over other apps enables gates. Turn on App monitoring in Shields and allow notifications to see the countdown and Stop action. Pause suspends gates. Stop monitoring to end the foreground service.
 6. Optional Accessibility detects selected short-video views and presses Back. Enable individual feeds separately. Disable the service in Android settings whenever you want. Detection is best effort and depends on the installed app version.
 7. In **Insights**, compare today with a seven-day average. Scrub the chart to inspect social taps and short-form catches by hour. The win rate compares explicit bailouts with explicit entries on socially tracked gates.
+
+## Make a routine
+
+In **Shields → Schedules**, choose Study, Bedtime, Morning or Weekend. Set the start and end, select weekdays and apps, then choose a gate. Overnight schedules use the weekday when they start. The first matching schedule wins. Outside those hours the app’s regular rule applies. Master Pause still wins over every schedule.
+
+In **Shields → Settings**, turn on the optional floating countdown. Drag to reposition, tap to expand and tap again to hide until you leave. Amber starts at 90 seconds, red at 30 seconds. Vibration at 30 seconds is optional. You can also select a button accent, reduce motion, adjust feedback or review access and notifications.
+
+Turn on **Ask why before entry** to select a reason or skip a prompt. Insights shows daily totals for accepted sessions. Screen time estimates come from Android foreground events. App switches can count as opens and missing history can lower the seven-day average. The hourly chart and sorted app list are calculated on-device while Insights is visible. Longest completed focus starts with sessions begun in Beta 4.
 
 ## How gates work
 

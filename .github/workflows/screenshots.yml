@@ -5,7 +5,7 @@ on:
       tag:
         description: Published version tag
         required: true
-        default: v1.0.0-beta.3
+        default: v1.0.0-beta.4
 permissions:
   contents: read
 jobs:

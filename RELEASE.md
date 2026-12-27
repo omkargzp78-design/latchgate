@@ -1,12 +1,19 @@
-# LatchGate v1.0 · Beta 3
+# LatchGate v1.0 · Beta 4
 
-- **Pass wallet** — Tap the balance in Today or Shields to check available passes, active sessions and your transaction history.
-- **Flexible focus** — Pick a preset or choose 1–120 minutes. Quick Focus still earns one 15-minute pass.
-- **Habit editing** — Change names, targets, group membership and rewards. Completed habits can be renamed today and fully edited tomorrow.
-- **UI fixes** — Updated keyboard focus handling, sentence preview spacing, progress ring and empty group guidance.
+## New in Shields
 
-## Before installing
-Requires Android 9 or newer. Install the signed APK over the previous signed beta to keep your data. There is no need to uninstall a previous signed beta.
+- **Schedules** let you choose different app rules for Study, Bedtime, Morning and Weekend. Earlier entries take priority. Overnight routines follow the starting day.
+- **Settings** includes a draggable countdown, optional 30-second vibration, skippable opening prompts, status checks and appearance controls. Tap the timer to expand, then tap again to hide.
+- All new monitoring options start off. Master Pause remains available.
 
-## Known limitations
-Typo matching starts at three characters and allows one edit. Only eligible installed apps appear. Keyboard behavior can vary by device. Tap the sentence to reopen it. Short-video detection varies by app version.
+## New in Insights
+
+Review estimated screen time, app opens, seven-day and hourly patterns, daily opening reasons and your longest completed focus since updating. Android event history is approximate and may cover fewer than seven days.
+
+## Install
+
+Install over a previous signed beta on Android 9 or later. Check App monitoring in Shields after updating. This release adds Android's vibration permission. No network permissions or account required.
+
+## Limitations
+
+Usage tracking and app gates require Android special access. Detection timing and optional short-video view IDs vary across Android and app versions. A physical-device regression pass is pending.
