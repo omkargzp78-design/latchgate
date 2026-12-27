@@ -39,6 +39,10 @@ class Monitor:Service() {
     private var expires=false
     private var lastTimer=-1L
     private var paused=true
+    private var options=Preferences()
+    private var schedules=emptyList<Routine>()
+    private var overrideTier:Tier?=null
+    private val pill by lazy { SessionPill(this) }
     private var allowed=emptyMap<String,Target>()
     private lateinit var repo:Repository
     private val awake=MutableStateFlow(false)
@@ -91,9 +95,12 @@ class Monitor:Service() {
             cursor=System.currentTimeMillis()
             launch {
                 repo.preferences.collect {
+                    options=it
+                    schedules=it.routines()
+                    feedbackMode=it.number("haptics").toInt()
                     paused=it.paused
                     if(paused) clear()
-                    status(if(paused) "Shields paused" else "Monitoring active")
+                    if(lastTimer<0) status(if(paused) "Shields paused" else "Monitoring active")
                 }
             }
             launch {
@@ -131,6 +138,8 @@ class Monitor:Service() {
     private fun locked()=getSystemService(KeyguardManager::class.java).isKeyguardLocked
     private fun clear() {
         current=""
+        overrideTier=null
+        pill.clear()
         expires=false
         hide()
         if(lastTimer>=0) { lastTimer=-1;status(if(paused) "Shields paused" else "Monitoring active") }
@@ -139,33 +148,48 @@ class Monitor:Service() {
         val changed=pkg!=current
         if(changed) { clear();current=pkg }
         val target=allowed[pkg] ?: return
-        if(!changed && !expires || overlay!=null) return
-        val r=repo.dao.rule(pkg) ?: Rule(pkg,target.label)
+        val tier=schedules.tierFor(pkg,java.time.LocalDateTime.now())
+        val boundary=tier!=overrideTier
+        overrideTier=tier
+        if(boundary) hide()
+        if((!changed && !expires && !boundary) || overlay!=null) return
         val dao=repo.dao
+        val saved=dao.rule(pkg)
+        val base=saved ?: Rule(pkg,target.label)
+        if(tier!=null && saved==null) dao.ensure(base)
+        val r=if(tier==null) base else base.copy(frictionTier=tier)
+        if(current!=pkg || paused || locked() || !awake.value) return
+        val home=packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0)
+        if(pkg==home?.activityInfo?.packageName || pkg==getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage) {
+            clear()
+            return
+        }
         if(changed && r.isSocialTracked)
             dao.record(Impulse(type=EventType.SOCIAL_INTERCEPTED,packageName=pkg))
-        if(r.frictionTier==Tier.FREE) return
+        if(r.frictionTier==Tier.FREE) {
+            if(expires) { pill.clear();expires=false;lastTimer=-1;status("Monitoring active") }
+            return
+        }
         val left=r.remaining(this)
         if(left>0) {
             expires=true
-            val seconds=left/1000
+            val seconds=(left+999)/1000
             if(seconds!=lastTimer) {
                 lastTimer=seconds
+                pill.tick(target.label,seconds,options)
                 status("Session · %02d:%02d".format(seconds/60,seconds%60))
             }
             return
         }
         val ended=expires
         expires=false
-        if(ended) status("Session ended")
+        if(ended) { pill.clear();lastTimer=-1;status("Session ended") }
         val prefs=repo.preferences.first()
         val key="attempt/$pkg"
         val attempt=if(prefs.number("day/$pkg")==dayStart()) prefs.number(key).toInt()+1 else 1
         repo.update { it.set(key,attempt).set("day/$pkg",dayStart()) }
         val c=Challenge(r,prefs,dao.events(dayStart()).first(),dao.nextPass(),attempt,ended)
         if(pkg!=current || paused || locked() || !awake.value || !Settings.canDrawOverlays(this)) return
-        val home=packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0)
-        if(pkg==home?.activityInfo?.packageName || pkg==getSystemService(android.telecom.TelecomManager::class.java).defaultDialerPackage) return
         show(c)
     }
     private fun show(c:Challenge) {
@@ -190,11 +214,12 @@ class Monitor:Service() {
         view.setContent {
             MaterialTheme(colorScheme=darkColorScheme(primary=Mint,onPrimary=Color.Black,onBackground=Primary,background=Color.Black)) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides Primary) {
-                    Gate(c,::bail) { mins ->
+                    Gate(c,::bail) { mins,reason ->
                         if(!busy && overlay===view) {
                             busy=true
                             scope.launch {
                                 val granted=repo.dao.enter(c.rule.packageName,mins,boot())
+                                if(granted && reason!=null) repo.update { it.daily("reason$reason",java.time.LocalDate.now(),1) }
                                 if(overlay===view) {
                                     if(granted) { view.pulse(Feedback.Confirm);expires=true }
                                     hide()
@@ -223,6 +248,7 @@ class Monitor:Service() {
     override fun onDestroy() {
         Signals.running.value=false
         scope.cancel()
+        pill.clear()
         hide()
         unregisterReceiver(receiver)
         super.onDestroy()

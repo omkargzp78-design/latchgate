@@ -111,6 +111,7 @@ interface GateDao {
                 rewardMinutes=changes.rewardMinutes,ruleGroupId=changes.ruleGroupId))
     }
     @Upsert suspend fun save(habit: Habit)
+    @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun ensure(rule: Rule)
     @Upsert suspend fun save(rule: Rule)
     @Insert suspend fun record(event: Impulse)
     @Insert suspend fun append(entry: Entry)

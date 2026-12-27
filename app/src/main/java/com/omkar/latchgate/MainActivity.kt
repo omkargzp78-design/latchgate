@@ -45,7 +45,10 @@ enum class Feedback(val code: Int) {
     Confirm(if (android.os.Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY),
     Reject(if (android.os.Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
 }
-fun View.pulse(feedback: Feedback) { performHapticFeedback(feedback.code) }
+internal var feedbackMode=0
+fun View.pulse(feedback: Feedback) {
+    if(feedbackMode!=2) performHapticFeedback(if(feedbackMode==1) Feedback.Tick.code else feedback.code)
+}
 
 data class HomeState(val prefs: Preferences? = null, val passes: Int = 0, val minutes: Int = 0, val failed: Boolean = false)
 
@@ -95,6 +98,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Root(model: GateModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
+    val prefs=state.prefs
+    SideEffect { feedbackMode=prefs?.number("haptics")?.toInt() ?: 0 }
+    MaterialTheme(colorScheme=MaterialTheme.colorScheme.copy(primary=accentsUI.getOrElse(
+        prefs?.number("accent")?.toInt() ?: 0) {Mint})) {
     var replay by rememberSaveable { mutableStateOf(false) }
     when {
         state.failed -> Text("Encrypted storage unavailable. Unlock your phone and reopen LatchGate.", Modifier.padding(28.dp))
@@ -105,6 +112,8 @@ private fun Root(model: GateModel = viewModel()) {
         }
         else -> Shell(state, model, { model.update { it.copy(paused = !it.paused) } }, { replay = true })
     }
+}
+
 }
 
 private val tabs = listOf(
@@ -147,7 +156,7 @@ private fun Shell(state: HomeState, model: GateModel, pause: () -> Unit, replay:
     if (wallet) PassWallet(ledger, habits, rules, now) { wallet=false }
     preview?.let { challenge ->
         androidx.activity.compose.BackHandler { preview=null }
-        Gate(challenge, { preview=null }, { preview=null })
+        Gate(challenge, { preview=null }, { _,_ -> preview=null })
         return
     }
     val current by nav.currentBackStackEntryAsState()
@@ -176,7 +185,7 @@ private fun Shell(state: HomeState, model: GateModel, pause: () -> Unit, replay:
                             "Today" -> Today(repo,habits,ledger,now,prefs,replay)
                             "Habits" -> Habits(repo,habits,targets,prefs)
                             "Shields" -> Shields(repo,prefs,targets,rules,events) { preview=it }
-                            else -> Insights(repo,events,rules) { nav.navigate("Shields") }
+                            else -> Insights(prefs,events,rules) { nav.navigate("Shields") }
                         }
                     }
                 }
@@ -187,8 +196,8 @@ private fun Shell(state: HomeState, model: GateModel, pause: () -> Unit, replay:
             Row(Modifier.padding(6.dp)) {
                 tabs.forEach { (name, icon) ->
                     val selected = current?.destination?.route == name
-                    val scale by animateFloatAsState(if (selected) 1.08f else 1f, motion, label = "tab")
-                    val color = if (selected) Mint else Muted
+                    val scale by animateFloatAsState(if (selected && !prefs.on("reduced")) 1.08f else 1f, motion, label = "tab")
+                    val color = if (selected) MaterialTheme.colorScheme.primary else Muted
                     Column(Modifier.weight(1f).clickable {
                         nav.navigate(name) { popUpTo("Today"); launchSingleTop = true }
                     }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {

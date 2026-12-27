@@ -63,8 +63,10 @@ data class Challenge(val rule:Rule,val prefs:Preferences,val events:List<Impulse
 }
 
 @Composable
-fun Gate(c:Challenge,bail:()->Unit,enter:(Int?)->Unit) {
-    var mode by remember(c) { mutableStateOf(c.mode) }
+fun Gate(c:Challenge,bail:()->Unit,enter:(Int?,Int?)->Unit) {
+    val ask=c.prefs.on("intent") && !c.test
+    var reason by remember(c) { mutableStateOf<Int?>(null) }
+    var mode by remember(c) { mutableStateOf(if(ask && !c.expired) "reason" else c.mode) }
     val view=LocalView.current
     val ctx=LocalContext.current
     val sentence=remember(c) { c.sentence() }
@@ -126,7 +128,7 @@ fun Gate(c:Challenge,bail:()->Unit,enter:(Int?)->Unit) {
                             if(next==sentence) view.pulse(Feedback.Confirm)
                             else if(next.length>typed.length && !sentence.startsWith(next)) {
                                 view.pulse(Feedback.Reject)
-                                scope.launch { shake.snapTo(4f);shake.animateTo(0f,motion) }
+                                scope.launch { if(!c.prefs.on("reduced")) { shake.snapTo(4f);shake.animateTo(0f,motion) } }
                             } else if(next.endsWith(" ") && sentence.startsWith(next)) view.pulse(Feedback.Tick)
                             typed=next
                         }
@@ -146,7 +148,7 @@ fun Gate(c:Challenge,bail:()->Unit,enter:(Int?)->Unit) {
                     }
                 },Modifier.weight(1f).fillMaxWidth().offset(x=shake.value.dp).verticalScroll(scroll).clickable { keyboard() },
                     style=Counter.copy(fontSize=21.sp,lineHeight=33.sp))
-                if(ready) Button({enter(5)},Modifier.fillMaxWidth()) { Text(if(c.test) "Finish test" else "Enter ${c.name} (5 mins)") }
+                if(ready) Button({enter(5,reason)},Modifier.fillMaxWidth()) { Text(if(c.test) "Finish test" else "Enter ${c.name} (5 mins)") }
                 OutlinedButton(bail,Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text(if(c.test) "Exit test" else "Never mind, Close App",color=Primary)}
             } else {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -155,14 +157,21 @@ fun Gate(c:Challenge,bail:()->Unit,enter:(Int?)->Unit) {
                     Text(if(mode=="end") "Your session has ended" else c.name,fontSize=25.sp,fontWeight=FontWeight.Bold)
                     if(mode!="end") Badge("Attempt ${c.attempt}",Color.LightGray)
                     when(mode) {
+                        "reason" -> {
+                            Text("Why are you opening this app?")
+                            intentions.forEachIndexed { i,label ->
+                                OutlinedButton({reason=i;mode=c.copy(expired=false).mode},Modifier.fillMaxWidth()) { Text(label) }
+                            }
+                            TextButton({mode=c.copy(expired=false).mode}) {Text("Skip")}
+                        }
                         "wait" -> {
                             Canvas(Modifier.size(122.dp)) { drawCircle(Color.White,size.minDimension*(.2f+.28f*clock.value),style=Stroke(2.dp.toPx())) }
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                listOf(5,10,15).forEach { m -> Button({enter(m)},enabled=clock.value>=1f) {Text("${m}m")} }
+                                listOf(5,10,15).forEach { m -> Button({enter(m,reason)},enabled=clock.value>=1f) {Text("${m}m")} }
                             }
                         }
-                        "end" -> TextButton({mode=c.copy(expired=false).mode}) { Text("Choose another session") }
-                        else -> if(c.pass!=null) Button({enter(null)},Modifier.fillMaxWidth()) {Text("Spend 1 Pass (${c.pass}m)")}
+                        "end" -> TextButton({mode=if(ask) "reason" else c.copy(expired=false).mode}) { Text("Choose another session") }
+                        else -> if(c.pass!=null) Button({enter(null,reason)},Modifier.fillMaxWidth()) {Text("Spend 1 Pass (${c.pass}m)")}
                             else TextButton({mode="type"}) { Text("Type sentence for 5m pass") }
                     }
                 }

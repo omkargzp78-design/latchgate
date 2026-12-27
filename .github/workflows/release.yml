@@ -48,6 +48,7 @@ jobs:
         run: |
           stdlib=$(find "$HOME/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.10" -name kotlin-stdlib-2.2.10.jar -print -quit)
           java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/SearchTest.java
+          java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/Beta4Test.java
       - name: Sign tagged releases
         if: startsWith(github.ref, 'refs/tags/')
         env:

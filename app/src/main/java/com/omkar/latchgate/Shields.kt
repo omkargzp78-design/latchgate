@@ -118,6 +118,7 @@ fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,
         if(!permissions) Text("Enable Usage access and Display over apps in Today → Replay intro & permissions.",color=Amber)
         if(p.paused) Text("Master Pause is on.",color=Amber)
     }
+    Controls(repo,p,targets)
     Text("APPS",color=Muted,modifier=Modifier.padding(vertical=8.dp))
     }
     Row(verticalAlignment=Alignment.CenterVertically) {
@@ -162,7 +163,7 @@ fun Shields(repo:Repository,p:Preferences,targets:List<Target>,rules:List<Rule>,
 }
 
 @Composable
-fun Insights(repo:Repository,events:List<Impulse>,rules:List<Rule>,edit:()->Unit) {
+fun Insights(p:Preferences,events:List<Impulse>,rules:List<Rule>,edit:()->Unit) {
     var avg by rememberSaveable { mutableStateOf(false) }
     val list=events.filter { avg || it.timestamp>=dayStart() }
     fun count(t:EventType)=list.count { it.type==t }
@@ -192,6 +193,7 @@ fun Insights(repo:Repository,events:List<Impulse>,rules:List<Rule>,edit:()->Unit
         LinearProgressIndicator({ratio},Modifier.fillMaxWidth().height(11.dp).clip(CircleShape),color=Mint,trackColor=if(lost>0) Amber else Untyped)
         Row {Text("${value(won)} Bailed",Modifier.weight(1f),color=Mint);Text("${value(lost)} Opened",color=Amber)}
     }
+    ScreenTime(p,avg)
     val hours=IntArray(24)
     list.filter {it.type==EventType.SOCIAL_INTERCEPTED || it.type==EventType.SHORT_FORM_BLOCKED}.forEach {
         hours[Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).hour]++

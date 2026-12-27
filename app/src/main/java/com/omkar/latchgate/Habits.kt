@@ -42,7 +42,7 @@ fun Today(repo:Repository,habits:List<Habit>,ledger:List<Entry>,now:Long,p:Prefe
     val ctx=LocalContext.current
     val view=LocalView.current
     val done=habits.count { it.isCompletedToday }
-    val progress by animateFloatAsState(done.toFloat()/habits.size.coerceAtLeast(1),motion,label="habits")
+    val progress by animateFloatAsState(done.toFloat()/habits.size.coerceAtLeast(1),if(p.on("reduced")) snap() else motion,label="habits")
     val days=remember(ledger) { ledger.filter { it.deltaPasses>0 }.map {
         Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate() }.toSet() }
     var date=LocalDate.now()

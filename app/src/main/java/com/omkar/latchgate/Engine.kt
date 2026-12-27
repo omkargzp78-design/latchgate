@@ -62,7 +62,14 @@ suspend fun Repository.finishFocus() {
     val id=p.number("focus")
     if(id==0L) dao.award("focus/$end",15)
     else dao.byId(id)?.let { dao.advance(id,it.targetValue,dayStart()) }
-    update { if(it.number("end")==end) it.set("end",0) else it }
+    update {
+        if(it.number("end")!=end) it else {
+            val cleared=it.set("end",0)
+            val minutes=it.number("focusLength").toInt()
+            if(minutes<=0) cleared else cleared.daily("bestFocus",
+                Instant.ofEpochMilli(end).atZone(ZoneId.systemDefault()).toLocalDate(),minutes,true)
+        }
+    }
 }
 
 class FocusWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,params) {
@@ -76,7 +83,7 @@ suspend fun Repository.focus(context:Context,habit:Habit?,quickMinutes:Int=25) {
     val end=System.currentTimeMillis()+minutes*60000L
     update {
         val base=if(habit==null) it.set("quickMinutes",minutes) else it
-        base.set("end",end).set("focus",habit?.id ?: 0)
+        base.set("end",end).set("focus",habit?.id ?: 0).set("focusLength",minutes)
     }
     WorkManager.getInstance(context).enqueueUniqueWork("focus",ExistingWorkPolicy.REPLACE,
         OneTimeWorkRequestBuilder<FocusWorker>().setInitialDelay(minutes.toLong(),TimeUnit.MINUTES).build())
