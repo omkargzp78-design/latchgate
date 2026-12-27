@@ -143,6 +143,7 @@ try:
     capture("deep_focus")
     tap("Minimize")
     tap("C1/4")
+    reveal("End Pomodoro")
     tap("End Pomodoro")
     for page in ["Insights", "Shields"]:
         tap(page)
