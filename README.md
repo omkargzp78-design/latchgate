@@ -24,6 +24,8 @@ Captured from the signed beta on a clean Android 15 emulator. Select any screens
 
 In Shields or Good Apps, try `clac` for Calculator or `yt` for YouTube. Suggestions update as you type, entirely on your phone. Tap a name in Shields to choose its tier.
 
+<img src="docs/screenshots/beta-2/search.png" width="250" alt="Beta 2 suggests Clock while the search field contains clok">
+
 ## Install the Android beta
 
 Use the signed APK on Android 9 or later. A previous debug install uses a different signature. Uninstalling it erases its local data. Keep the same release signing key for updates.
