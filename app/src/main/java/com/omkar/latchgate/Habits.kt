@@ -727,7 +727,7 @@ fun Habits(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton({ target = (target - 1).coerceAtLeast(minimum) }, border = HairlineStrong) { Text("−") }
-                        Text("  $target " + (if (source < 2) "min" else "times") + "  ", style = Counter)
+                        Text("  $target " + (if (source < 2) "min" else if (target == 1) "time" else "times") + "  ", style = Counter)
                         OutlinedButton({ target = (target + 1).coerceAtMost(240) }, border = HairlineStrong) { Text("+") }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {

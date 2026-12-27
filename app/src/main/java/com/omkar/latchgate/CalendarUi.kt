@@ -99,7 +99,7 @@ fun ContributionCalendarCard(
                 Text("Habit calendar", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text(
                     if (activeDaysCount == 0) "No completed habits logged yet"
-                    else "$totalLogged completions · $activeDaysCount active ${if (activeDaysCount == 1) "day" else "days"}",
+                    else "$totalLogged ${if (totalLogged == 1) "completion" else "completions"} · $activeDaysCount active ${if (activeDaysCount == 1) "day" else "days"}",
                     color = Muted,
                     fontSize = 12.sp
                 )
@@ -213,7 +213,7 @@ private fun ContributionGridView(
 ) {
     Row(Modifier.fillMaxWidth()) {
         Column(
-            Modifier.padding(top = 18.dp, end = 6.dp),
+            Modifier.padding(top = 22.dp, end = 6.dp),
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
             dayInitials.forEachIndexed { i, ch ->
@@ -233,9 +233,9 @@ private fun ContributionGridView(
         ) {
             grid.forEach { week ->
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                    Box(Modifier.height(14.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.height(18.dp), contentAlignment = Alignment.CenterStart) {
                         week.monthLabel?.let {
-                            Text(it, color = Muted, fontSize = 9.sp, maxLines = 1)
+                            Text(it, color = Muted, fontSize = 9.sp, lineHeight = 12.sp, maxLines = 1)
                         }
                     }
                     week.days.forEach { day ->

@@ -108,6 +108,7 @@ fun FocusCard(
             "◷  $tag · %02d:%02d".format(pomoSeconds / 60, pomoSeconds % 60)
         }
         quickSeconds > 0 -> "◷  %02d:%02d".format(quickSeconds / 60, quickSeconds % 60)
+        tab == 1 && expanded -> "◷  Pomodoro · ${pFocus}/${pShort}m"
         else -> "◷   Start ${minutes}m Focus"
     }
     val badgeText = when {
