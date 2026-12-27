@@ -132,6 +132,7 @@ data class PomodoroTransition(
     val finishedPhaseStartMillis: Long = 0L
 )
 
+@JvmOverloads
 fun startPomodoro(
     focusMinutes: Int,
     shortBreakMinutes: Int,
