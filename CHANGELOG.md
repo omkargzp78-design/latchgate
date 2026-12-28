@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.0-beta.6](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.6) (Pending release)
+## [1.0.0-beta.6](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.6)
 
 Android version code 6.
 

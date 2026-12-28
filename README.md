@@ -8,7 +8,7 @@ Android 9+ · Local storage · No account required
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7452ff) ![Compose](https://img.shields.io/badge/Jetpack-Compose-38bdf8) ![OLED](https://img.shields.io/badge/OLED-000000-black) ![Offline](https://img.shields.io/badge/Internet_permission-none-22c55e) ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.5/LatchGate-v1.0.0-beta.5.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.5) · [Changelog](CHANGELOG.md)
+[**Download the signed Android beta**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0-beta.6/LatchGate-v1.0.0-beta.6.apk) · [Release notes and checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.6) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -16,23 +16,27 @@ Android 9+ · Local storage · No account required
 
 | Welcome | Today | Habits | Shields | Insights |
 | :---: | :---: | :---: | :---: | :---: |
-| [![Intro](docs/screenshots/beta-5/intro.png)](docs/screenshots/beta-5/intro.png) | [![Today](docs/screenshots/beta-5/today.png)](docs/screenshots/beta-5/today.png) | [![Habit groups](docs/screenshots/beta-5/habits.png)](docs/screenshots/beta-5/habits.png) | [![Shield settings](docs/screenshots/beta-5/shields.png)](docs/screenshots/beta-5/shields.png) | [![Daily insights](docs/screenshots/beta-5/insights.png)](docs/screenshots/beta-5/insights.png) |
+| [![Intro](docs/screenshots/beta-6/intro.png)](docs/screenshots/beta-6/intro.png) | [![Today](docs/screenshots/beta-6/today.png)](docs/screenshots/beta-6/today.png) | [![Habit groups](docs/screenshots/beta-6/habits.png)](docs/screenshots/beta-6/habits.png) | [![Shield settings](docs/screenshots/beta-6/shields.png)](docs/screenshots/beta-6/shields.png) | [![Weekly summary](docs/screenshots/beta-6/insights.png)](docs/screenshots/beta-6/insights.png) |
 
-| Habit editor | Habit streaks | Pomodoro | Deep Focus | Contribution calendar |
+| Deep Focus | Pomodoro | App categories | Adaptive & Reality Check | Reality check |
 | :---: | :---: | :---: | :---: | :---: |
-| ![Habit editor](docs/screenshots/beta-5/habit_editor.png) | ![Per-habit streaks](docs/screenshots/beta-5/habit_detail.png) | ![Pomodoro presets](docs/screenshots/beta-5/pomodoro.png) | ![Deep Focus mode](docs/screenshots/beta-5/deep_focus.png) | ![Habit calendar](docs/screenshots/beta-5/calendar.png) |
+| ![Deep Focus 180m](docs/screenshots/beta-6/deep_focus.png) | ![Pomodoro presets](docs/screenshots/beta-6/pomodoro.png) | ![App categories](docs/screenshots/beta-6/categories.png) | ![Adaptive Friction studio](docs/screenshots/beta-6/adaptive_studio.png) | ![Personalized reality check](docs/screenshots/beta-6/reality_check.png) |
 
-| Quick Focus | Pass wallet | Typing gate | Keyboard closed |
-| :---: | :---: | :---: | :---: |
-| ![Focus presets](docs/screenshots/beta-5/focus.png) | ![Pass wallet](docs/screenshots/beta-5/wallet.png) | ![Sentence test](docs/screenshots/beta-5/sentence_gate.png) | ![Exit button above navigation](docs/screenshots/beta-5/gate_without_keyboard.png) |
+| Habit editor | Habit streaks | Focus & consistency | Screen time & balance | Pass wallet |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Habit editor](docs/screenshots/beta-6/habit_editor.png) | ![Per-habit streaks](docs/screenshots/beta-6/habit_detail.png) | ![Focus minutes and habit calendar](docs/screenshots/beta-6/calendar.png) | ![Usage balance and screen time](docs/screenshots/beta-6/screen_time.png) | ![Pass wallet](docs/screenshots/beta-6/wallet.png) |
 
-Captured from the [signed Beta 5 APK on Android 15](https://github.com/omkargzp78-design/latchgate/actions/runs/52173832694) using a sample Reading habit on a clean emulator.
+| Quick Focus | Typing gate | Keyboard closed |
+| :---: | :---: | :---: |
+| ![Focus presets](docs/screenshots/beta-6/focus.png) | ![Sentence test](docs/screenshots/beta-6/sentence_gate.png) | ![Exit button above navigation](docs/screenshots/beta-6/gate_without_keyboard.png) |
+
+Captured from the [signed Beta 6 APK on Android 15](https://github.com/omkargzp78-design/latchgate/actions/runs/52215944963) using a sample Reading habit on a clean emulator.
 
 ## Find an app quickly
 
-In Shields or Good Apps, try `clac` for Calculator or `yt` for YouTube. Suggestions update as you type, entirely on your phone. Tap a name in Shields to choose its tier.
+In Shields or Good Apps, try `clac` for Calculator or `yt` for YouTube. Suggestions update as you type, entirely on your phone. Tap a name in Shields to choose its tier, category or adaptive override.
 
-<img src="docs/screenshots/beta-5/search.png" width="250" alt="Beta 5 suggests Clock while the search field contains clok">
+<img src="docs/screenshots/beta-6/search.png" width="250" alt="Beta 6 suggests Clock while the search field contains clok">
 
 ## Install the Android beta
 
@@ -40,17 +44,17 @@ Use the signed APK on Android 9 or later. A previous debug install uses a differ
 
 1. Open LatchGate and swipe through the introduction. All special access is optional. Replay the permission setup from Today.
 2. Use **Habits → + Habit** to choose a timer, usage goal or manual check-in, customize its icon, color and weekday schedule, and reorder goals with **Reorder**. Health and Dev / NFC are manual categories. Complete a goal for a 10, 15 or 30 minute pass. Edit a habit to change its name, icon, color or schedule; target and reward lock after completion until tomorrow. A daily group awards one 15 minute pass for two completed goals. Tap any habit to see its streak and 12-week heatmap.
-3. In **Today**, expand quick focus for a 1–120 minute session, switch to **Pomodoro** for **Deep Focus** cycles (`25/5`, `50/10`, `15/3` or custom) with Pause/Resume and Skip, or tap a habit. Tap the pass balance to review available minutes, active sessions and recent transactions. Timers continue across app restarts and delayed background rewards reconcile on return. You can also add the **Daily Progress** ring or **Today's Habits** checklist widgets to your home screen.
-4. In **Shields**, try the sentence test. Tap a tier to set Habit + Gate, Sentence Only, 3s Bump or Free. Tap Social or Excluded to change tracking. WhatsApp and WhatsApp Business start excluded. The default dialer and system apps stay outside the gate list.
+3. In **Today**, expand quick focus for a 1–180 minute session with an optional intention label, switch to **Pomodoro** for **Deep Focus** cycles (`25/5`, `50/10`, `90/20`, `15/3` or custom) with Pause/Resume, Skip, live chronometer notification and optional auto-shield activation, or tap a habit. Tap the pass balance to review available minutes, active sessions and recent transactions. Timers continue across app restarts and delayed background rewards reconcile on return. You can also add the **Daily Progress** ring or **Today's Habits** checklist widgets, plus **Start focus** and **LatchGate shields** Quick Settings tiles.
+4. In **Shields**, try the sentence test, organize apps with **Categories** (including bulk friction rules that preserve individual overrides), and configure **Adaptive** thresholds, break cooldown decay and **Reality Check** tones (`Gentle`, `Direct`, `Lighthearted`, `Custom`). Tap a tier to set Habit + Gate, Sentence Only, 3s Bump, Adaptive or Free. Tap Social or Excluded to change tracking. WhatsApp and WhatsApp Business start excluded. The default dialer and system apps stay outside the gate list.
 5. Grant Usage access for foreground events and app goals. Display over other apps enables gates. Turn on App monitoring in Shields and allow notifications to see the countdown and Stop action. Pause suspends gates. Stop monitoring to end the foreground service.
 6. Optional Accessibility detects selected short-video views and presses Back. Enable individual feeds separately. Disable the service in Android settings whenever you want. Detection is best effort and depends on the installed app version.
-7. In **Insights**, explore the 16-week **Habit calendar** (tap any day to inspect completions; unlogged past days stay blank) and compare today with a seven-day average. Scrub the chart to inspect social taps and short-form catches by hour. The win rate compares explicit bailouts with explicit entries on socially tracked gates.
+7. In **Insights**, review the **Weekly summary**, measured 7d/30d **Focus minutes** and session history, **Habit consistency**, the 16-week **Habit calendar**, **Usage balance** (Productive vs Neutral vs Distracting), and 7-day / 30-day **Screen time** estimates. Scrub the charts horizontally to inspect values while vertical scrolling stays smooth. The win rate compares explicit bailouts with explicit entries on socially tracked gates.
 
 ## Make a routine
 
 | Schedules | Morning routine | Screen time | Settings |
 | :---: | :---: | :---: | :---: |
-| ![Schedules](docs/screenshots/beta-5/schedules.png) | ![Routine editor](docs/screenshots/beta-5/routine_editor.png) | ![Screen time](docs/screenshots/beta-5/screen_time.png) | ![Settings](docs/screenshots/beta-5/settings.png) |
+| ![Schedules](docs/screenshots/beta-6/schedules.png) | ![Routine editor](docs/screenshots/beta-6/routine_editor.png) | ![Screen time](docs/screenshots/beta-6/screen_time.png) | ![Settings](docs/screenshots/beta-6/settings.png) |
 
 In **Shields → Schedules**, choose Study, Bedtime, Morning or Weekend. Set the start and end, select weekdays and apps, then choose a gate. Overnight schedules use the weekday when they start. The first matching schedule wins. Outside those hours the app’s regular rule applies. Master Pause still wins over every schedule.
 
