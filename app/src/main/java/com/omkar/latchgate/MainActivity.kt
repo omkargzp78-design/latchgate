@@ -551,7 +551,7 @@ private fun Shell(
     }
     preview?.let { challenge ->
         BackHandler { preview = null }
-        Gate(challenge, { preview = null }, { _, _ -> preview = null })
+        Gate(challenge, { preview = null }, enter = { _, _ -> preview = null })
         return
     }
     if (deepFocus) {
