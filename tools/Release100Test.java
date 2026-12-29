@@ -41,7 +41,7 @@ class Release100Test {
 
         // 4. Empty data safety in Insights & Score
         check(FocusScoreKt.computeDailyFocusScore(null, null, null, null) == null, "Empty focus score is null");
-        var emptyInsights = SmartInsightsKt.computeSmartInsights(today, new int[24], null, Map.of(), Map.of(), null);
+        var emptyInsights = SmartInsightsKt.computeSmartInsights(today, new int[24], null, Map.of(), Map.of(), null, 5);
         check(!emptyInsights.getHasEnoughData(), "Empty insights honest state");
 
         // 5. DST / timezone boundary: two instants on same LocalDate yield identical dateKey
