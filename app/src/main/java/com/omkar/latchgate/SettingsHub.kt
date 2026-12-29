@@ -53,6 +53,7 @@ private fun SectionHeader(title: String) {
 fun SettingsHubSheet(
     repo: Repository,
     prefs: Preferences,
+    onSetPref: ((String, Any) -> Unit)? = null,
     onOpenPrivacy: () -> Unit,
     onOpenBackup: () -> Unit,
     onReplayIntro: () -> Unit,
@@ -75,10 +76,14 @@ fun SettingsHubSheet(
     }
 
     fun set(key: String, value: Any) {
-        scope.launch {
-            repo.update { it.set(key, value) }
-            if (key == "accent" || key == "widgetPrivacy") repo.syncWidgets()
-            if (key == "remindersEnabled" || key == "quietHours") repo.syncReminders()
+        if (onSetPref != null) {
+            onSetPref(key, value)
+        } else {
+            scope.launch {
+                repo.update { it.set(key, value) }
+                if (key == "accent" || key == "widgetPrivacy") repo.syncWidgets()
+                if (key == "remindersEnabled" || key == "quietHours") repo.syncReminders()
+            }
         }
     }
 

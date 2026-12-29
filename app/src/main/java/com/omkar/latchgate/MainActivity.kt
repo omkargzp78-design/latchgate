@@ -127,6 +127,19 @@ class GateModel(app: android.app.Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    fun setPref(key: String, value: Any) {
+        viewModelScope.launch {
+            try {
+                val repo = repository.await()
+                repo.update { it.set(key, value) }
+                if (key == "accent" || key == "widgetPrivacy") repo.syncWidgets()
+                if (key == "remindersEnabled" || key == "quietHours") repo.syncReminders()
+            } catch (_: Exception) {
+                mutable.value = HomeState(failed = true)
+            }
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -381,6 +394,7 @@ private fun Shell(
         SettingsHubSheet(
             repo = repo,
             prefs = prefs,
+            onSetPref = model::setPref,
             onOpenPrivacy = { showSettings = false; showPrivacy = true },
             onOpenBackup = { showSettings = false; showBackup = true },
             onReplayIntro = { showSettings = false; replay() },

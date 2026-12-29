@@ -74,18 +74,38 @@ def reveal(text):
 
 
 def switch_on(text):
-    reveal(text)
-    label=next(n for n in nodes_now() if n.get("text")==text)
-    x,y,r,b=map(int,re.findall(r"\d+",label.get("bounds")))
-    for node in nodes_now():
-        if node.get("checkable")!="true":
+    for attempt in range(3):
+        reveal(text)
+        nodes = nodes_now()
+        label = next(n for n in nodes if n.get("text") == text)
+        x, y, r, b = map(int, re.findall(r"\d+", label.get("bounds")))
+        mid = (y + b) // 2
+        if mid > 2100 or mid < 200:
+            adb("shell", "input", "swipe", "700", "1600", "700", "1100", "400")
+            time.sleep(0.5)
             continue
-        l,t,right,bottom=map(int,re.findall(r"\d+",node.get("bounds")))
-        if t <= (y+b)//2 <= bottom:
-            if node.get("checked")!="true":
-                adb("shell","input","tap",str((l+right)//2),str((t+bottom)//2))
-            return
-    raise RuntimeError("No switch for "+text)
+        for node in nodes:
+            if node.get("checkable") != "true":
+                continue
+            l, t, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+            if t <= mid <= bottom:
+                if node.get("checked") == "true":
+                    return
+                adb("shell", "input", "tap", str((l + right) // 2), str((t + bottom) // 2))
+                time.sleep(1.0)
+                after = nodes_now()
+                lbl2 = next((n for n in after if n.get("text") == text), None)
+                if lbl2 is not None:
+                    _, y2, _, b2 = map(int, re.findall(r"\d+", lbl2.get("bounds")))
+                    m2 = (y2 + b2) // 2
+                    for n2 in after:
+                        if n2.get("checkable") == "true":
+                            _, t2, _, bt2 = map(int, re.findall(r"\d+", n2.get("bounds")))
+                            if t2 <= m2 <= bt2 and n2.get("checked") == "true":
+                                return
+                break
+    print("SWITCH DEBUG failed to turn on:", text)
+    raise RuntimeError("Could not toggle on " + text)
 
 
 try:
