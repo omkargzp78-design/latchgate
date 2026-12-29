@@ -92,8 +92,8 @@ class Beta7Test {
         check(h1.length() == 32 && h1.equals(h2) && !h1.equals(h3), "NFC hash deterministic & distinct");
         check(NfcLogicKt.hashNfcTagId(new byte[0]).isEmpty(), "Empty UID yields empty hash");
         check(NfcLogicKt.shortTagLabel(h1).equals("Tag " + h1.substring(0, 8).toUpperCase(Locale.ROOT)), "Short tag label");
-        check(!NfcLogicKt.shouldAcceptNfcScan(1000L, 2500L), "Debounce rejects <3s repeat scan");
-        check(NfcLogicKt.shouldAcceptNfcScan(1000L, 4500L), "Debounce accepts >=3s scan");
+        check(!NfcLogicKt.shouldAcceptNfcScan(1000L, 2500L, 3000L), "Debounce rejects <3s repeat scan");
+        check(NfcLogicKt.shouldAcceptNfcScan(1000L, 4500L, 3000L), "Debounce accepts >=3s scan");
 
         // 5. Weekly productivity report calculations & factual observations
         long evNow = ZonedDateTime.of(2026, 12, 28, 20, 0, 0, 0, zone).toInstant().toEpochMilli();
