@@ -4,8 +4,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private val portablePrefKeys = setOf(
-    "accent", "haptics", "reduced", "tone", "custom", "smart",
-    "pill", "buzz", "intent", "adaptive", "realityTone", "realityCustom",
+    "accent", "customAccentHex", "haptics", "reduced", "animIntensity", "compactLayout",
+    "todayOrder", "showScore", "showFocus", "showGarden", "showHabits",
+    "scoreEnabled", "dailyFocusGoalMin", "achievementsEnabled", "bedtime",
+    "tone", "custom", "smart", "pill", "buzz", "intent", "adaptive", "realityTone", "realityCustom",
     "customCategories", "autoShieldFocus", "quietHours", "remindersEnabled",
     "retentionDays", "widgetPrivacy", "quickMinutes",
     "pomoFocus", "pomoShort", "pomoLong", "pomoCycles"
@@ -24,6 +26,9 @@ data class BackupSnapshot(
     val ledger: List<Entry>,
     val rules: List<Rule>,
     val impulses: List<Impulse>,
+    val subjects: List<StudySubject> = emptyList(),
+    val budgets: List<AppBudget> = emptyList(),
+    val intentions: List<IntentionEntry> = emptyList(),
     val portableExtra: JSONObject,
     val paused: Boolean
 )
@@ -38,6 +43,9 @@ suspend fun buildBackupJson(repo: Repository, prefs: Preferences, appVersion: St
     val ledger = dao.allLedger()
     val rules = dao.allRules()
     val impulses = if (includeImpulses) dao.allImpulses() else emptyList()
+    val subjects = dao.allStudySubjects()
+    val budgets = dao.allAppBudgets()
+    val intentions = if (includeImpulses) dao.allIntentions() else emptyList()
 
     val sourceExtra = runCatching { JSONObject(prefs.extra) }.getOrDefault(JSONObject())
     val safeExtra = JSONObject()
@@ -92,7 +100,28 @@ suspend fun buildBackupJson(repo: Repository, prefs: Preferences, appVersion: St
                     .put("completedMinutes", f.completedMinutes).put("cyclesCompleted", f.cyclesCompleted)
                     .put("totalCycles", f.totalCycles).put("rewardMinutes", f.rewardMinutes)
                     .put("startedAt", f.startedAt).put("endedAt", f.endedAt)
-                    .put("dateKey", f.dateKey).put("completed", f.completed))
+                    .put("dateKey", f.dateKey).put("completed", f.completed)
+                    .put("subjectId", f.subjectId).put("note", f.note))
+            }
+        })
+        .put("subjects", JSONArray().apply {
+            subjects.forEach { s ->
+                put(JSONObject().put("id", s.id).put("name", s.name).put("iconKey", s.iconKey)
+                    .put("colorIndex", s.colorIndex).put("dailyGoalMinutes", s.dailyGoalMinutes)
+                    .put("weeklyGoalMinutes", s.weeklyGoalMinutes).put("createdAt", s.createdAt))
+            }
+        })
+        .put("appBudgets", JSONArray().apply {
+            budgets.forEach { b ->
+                put(JSONObject().put("packageName", b.packageName).put("dailyWeekdayMin", b.dailyWeekdayMin)
+                    .put("dailyWeekendMin", b.dailyWeekendMin).put("weeklyMin", b.weeklyMin)
+                    .put("remindEnabled", b.remindEnabled))
+            }
+        })
+        .put("intentionsLog", JSONArray().apply {
+            intentions.forEach { i ->
+                put(JSONObject().put("id", i.id).put("packageName", i.packageName).put("appName", i.appName)
+                    .put("reason", i.reason).put("plannedMinutes", i.plannedMinutes).put("timestamp", i.timestamp))
             }
         })
         .put("ledger", JSONArray().apply {
@@ -179,7 +208,43 @@ fun parseBackupJson(jsonText: String): BackupSnapshot {
             cyclesCompleted = o.optInt("cyclesCompleted", 1), totalCycles = o.optInt("totalCycles", 1),
             rewardMinutes = o.optInt("rewardMinutes", 0), startedAt = o.getLong("startedAt"),
             endedAt = o.getLong("endedAt"), dateKey = o.getString("dateKey"),
-            completed = o.optBoolean("completed", true)
+            completed = o.optBoolean("completed", true),
+            subjectId = o.optLong("subjectId", 0L),
+            note = o.optString("note", "")
+        )
+    }
+
+    val subjectsArr = root.optJSONArray("subjects") ?: JSONArray()
+    val subjects = (0 until subjectsArr.length()).map { idx ->
+        val o = subjectsArr.getJSONObject(idx)
+        StudySubject(
+            id = o.getLong("id"), name = o.getString("name"),
+            iconKey = o.optString("iconKey", "book"), colorIndex = o.optInt("colorIndex", 0),
+            dailyGoalMinutes = o.optInt("dailyGoalMinutes", 30),
+            weeklyGoalMinutes = o.optInt("weeklyGoalMinutes", 180),
+            createdAt = o.optLong("createdAt", 0L)
+        )
+    }
+
+    val budgetsArr = root.optJSONArray("appBudgets") ?: JSONArray()
+    val budgets = (0 until budgetsArr.length()).map { idx ->
+        val o = budgetsArr.getJSONObject(idx)
+        AppBudget(
+            packageName = o.getString("packageName"),
+            dailyWeekdayMin = o.optInt("dailyWeekdayMin", 0),
+            dailyWeekendMin = o.optInt("dailyWeekendMin", 0),
+            weeklyMin = o.optInt("weeklyMin", 0),
+            remindEnabled = o.optInt("remindEnabled", 1)
+        )
+    }
+
+    val intentArr = root.optJSONArray("intentionsLog") ?: JSONArray()
+    val intentions = (0 until intentArr.length()).map { idx ->
+        val o = intentArr.getJSONObject(idx)
+        IntentionEntry(
+            id = o.getLong("id"), packageName = o.getString("packageName"),
+            appName = o.getString("appName"), reason = o.getString("reason"),
+            plannedMinutes = o.optInt("plannedMinutes", 0), timestamp = o.getLong("timestamp")
         )
     }
 
@@ -224,6 +289,7 @@ fun parseBackupJson(jsonText: String): BackupSnapshot {
         includesImpulses = root.optBoolean("includesImpulses", false),
         habits = habits, groups = groups, reminders = reminders, completions = completions,
         focusSessions = focusSessions, ledger = ledger, rules = rules, impulses = impulses,
+        subjects = subjects, budgets = budgets, intentions = intentions,
         portableExtra = root.optJSONObject("preferences") ?: JSONObject(),
         paused = root.optBoolean("paused", false)
     )

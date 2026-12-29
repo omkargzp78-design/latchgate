@@ -22,6 +22,12 @@ fun Preferences.adaptiveThresholds(): AdaptiveThresholds = AdaptiveThresholds.gl
 fun Preferences.realityTone(): RealityTone = RealityTone.entries.getOrElse(number("realityTone").toInt()) { RealityTone.GENTLE }
 fun Preferences.customCategories(): List<AppCategory> = parseCustomCategories(option("customCategories"))
 fun Preferences.saveCustomCategories(list: List<AppCategory>) = set("customCategories", serializeCustomCategories(list))
+fun Preferences.bedtimeConfig(): BedtimeConfig = BedtimeConfig.parse(option("bedtime"))
+fun Preferences.saveBedtimeConfig(cfg: BedtimeConfig) = set("bedtime", cfg.serialize())
+fun Preferences.todayOrder(): List<String> =
+    option("todayOrder").split(',').filter { it in setOf("score", "focus", "habits", "garden") }
+        .let { list -> if (list.isEmpty()) listOf("score", "focus", "habits", "garden") else list + listOf("score", "focus", "habits", "garden").filter { it !in list } }
+fun Preferences.sectionVisible(key: String): Boolean = option(key) != "false"
 
 fun dayStart(date: LocalDate = LocalDate.now()) = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 fun Context.boot() = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -119,6 +125,7 @@ suspend fun Repository.finishFocus(context: Context? = null) {
         val length = p.number("focusLength").toInt().coerceAtLeast(0)
         val startedAt = p.number("focusStart").takeIf { it > 0L } ?: (end - length * 60_000L)
         val reward = if (id == 0L) pomodoroRewardMinutes(length) else 0
+        val subjectId = p.number("focusSubjectId")
         if (id == 0L) {
             dao.award("focus/$end", reward)
             dao.recordFocusSession(
@@ -134,7 +141,8 @@ suspend fun Repository.finishFocus(context: Context? = null) {
                     startedAt = startedAt,
                     endedAt = end,
                     dateKey = localDateStr(end),
-                    completed = true
+                    completed = true,
+                    subjectId = subjectId
                 )
             )
         } else {
@@ -195,7 +203,8 @@ suspend fun Repository.finishFocus(context: Context? = null) {
                     startedAt = transition.finishedPhaseStartMillis,
                     endedAt = pomo.phaseEndMillis.takeIf { it > 0L } ?: now,
                     dateKey = localDateStr(pomo.phaseEndMillis.takeIf { it > 0L } ?: now),
-                    completed = true
+                    completed = true,
+                    subjectId = p.number("focusSubjectId")
                 )
             )
         }
@@ -239,7 +248,7 @@ class FocusWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     }
 }
 
-suspend fun Repository.focus(context: Context, habit: Habit?, quickMinutes: Int = 25, label: String = "") {
+suspend fun Repository.focus(context: Context, habit: Habit?, quickMinutes: Int = 25, label: String = "", subjectId: Long = 0L) {
     val now = System.currentTimeMillis()
     val minutes = habit?.targetValue ?: quickMinutes.coerceIn(1, 180)
     val end = now + minutes * 60_000L
@@ -252,6 +261,7 @@ suspend fun Repository.focus(context: Context, habit: Habit?, quickMinutes: Int 
                 .set("focusLength", minutes)
                 .set("focusStart", now)
                 .set("focusLabel", taskLabel)
+                .set("focusSubjectId", subjectId)
         )
     }
     val updated = preferences.first()
@@ -299,7 +309,8 @@ suspend fun Repository.beginPomodoro(
     shortBreakMinutes: Int,
     longBreakMinutes: Int,
     totalCycles: Int,
-    label: String
+    label: String,
+    subjectId: Long = 0L
 ) {
     val now = System.currentTimeMillis()
     val p = preferences.first()
@@ -312,6 +323,7 @@ suspend fun Repository.beginPomodoro(
                 .set("pomoShort", state.shortBreakMinutes)
                 .set("pomoLong", state.longBreakMinutes)
                 .set("pomoCycles", state.totalCycles)
+                .set("focusSubjectId", subjectId)
         )
     }
     val updated = preferences.first()

@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.0-beta.8](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.8)
+
+Android version code 8.
+
+- Add deterministic offline **Smart Insights Engine** in Insights identifying peak distraction hours, daily vs 7-day screen-time trends, frequently reopened apps, focus consistency improvements, and actionable suggestions with honest insufficient-data states.
+- Add transparent **Daily Focus Score** (0–100) weighted `30%` Habits / `30%` Focus goal / `25%` Screen limits / `15%` Intentional opens with automatic proportional reweighting when a category is unavailable, animated score ring, breakdown sheet, 7-day history, configurable daily focus goal, and disable toggle.
+- Add **Smart App Limits** with optional weekday/weekend daily and weekly minute budgets, remaining-time bars, historical suggested limits requiring explicit user approval, gentle reminder toggle, and full emergency/system app exclusions.
+- Add **Focus Garden** with original Compose Canvas botanical illustrations (`Seed`, `Sprout`, `Growing`, `Mature` across 6 species) grown from real completed focus sessions; plants never die from missed days and there are zero purchases, gambling, or manipulative rewards.
+- Add **Study Dashboard** with custom subjects (icons, colors, daily/weekly goals), subject-linked Pomodoro sessions, weekly time distribution, editable session notes, and a 28-day focus heatmap.
+- Upgrade **Intentional App Opening** with quick choices (`Reply to someone`, `Study or research`, `Check something specific`, `Entertainment`, `Just opening out of habit`), optional planned session durations (`5/10/15m`) with gentle `WorkManager` check-in reminders, local `intentions_log`, and per-item/full deletion.
+- Add **Bedtime Mode** with per-weekday overnight-safe bedtime/wake-up schedules, wind-down lead times, optional dimmed OLED interface overlay, and selected-app restrictions keeping emergency dialer, settings, and Master Pause accessible.
+- Expand **Personalization** in Settings Hub with 6 OLED accents (`Emerald`, `Ocean`, `Purple`, `Amber`, `Mono`, and validated `Custom` hex), animation intensity (`Standard`, `Subtle`, `Off`), compact/comfortable card density, customizable Today section order, and section visibility toggles.
+- Add optional non-punitive **Achievements** (`First Quiet Step`, `10/50/100` focus hours, `Steady Week`, `Goal Fulfilled`, `Calmer Rhythm`).
+- Add Room `v4 → v5` migration (preserving `v1`–`v4` upgrade paths) and Backup format `v2` maintaining full backward compatibility with Beta 7 (`v1`) `.latchgate` backups.
+
 ## [1.0.0-beta.7](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.7)
 
 Android version code 7.

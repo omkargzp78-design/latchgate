@@ -90,7 +90,39 @@ data class FocusSession(
     val startedAt: Long,
     val endedAt: Long,
     val dateKey: String,
-    val completed: Boolean
+    val completed: Boolean,
+    @ColumnInfo(defaultValue = "0") val subjectId: Long = 0,
+    @ColumnInfo(defaultValue = "''") val note: String = ""
+)
+
+@Entity(tableName = "study_subjects")
+data class StudySubject(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo(defaultValue = "'book'") val iconKey: String = "book",
+    @ColumnInfo(defaultValue = "0") val colorIndex: Int = 0,
+    @ColumnInfo(defaultValue = "30") val dailyGoalMinutes: Int = 30,
+    @ColumnInfo(defaultValue = "180") val weeklyGoalMinutes: Int = 180,
+    @ColumnInfo(defaultValue = "0") val createdAt: Long = 0
+)
+
+@Entity(tableName = "app_budgets")
+data class AppBudget(
+    @PrimaryKey val packageName: String,
+    @ColumnInfo(defaultValue = "0") val dailyWeekdayMin: Int = 0,
+    @ColumnInfo(defaultValue = "0") val dailyWeekendMin: Int = 0,
+    @ColumnInfo(defaultValue = "0") val weeklyMin: Int = 0,
+    @ColumnInfo(defaultValue = "1") val remindEnabled: Int = 1
+)
+
+@Entity(tableName = "intentions_log", indices = [Index("timestamp")])
+data class IntentionEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val packageName: String,
+    val appName: String,
+    val reason: String,
+    @ColumnInfo(defaultValue = "0") val plannedMinutes: Int = 0,
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "token_ledger")
@@ -163,6 +195,17 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `focus_sessions` ADD COLUMN `subjectId` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `focus_sessions` ADD COLUMN `note` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `study_subjects` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `iconKey` TEXT NOT NULL DEFAULT 'book', `colorIndex` INTEGER NOT NULL DEFAULT 0, `dailyGoalMinutes` INTEGER NOT NULL DEFAULT 30, `weeklyGoalMinutes` INTEGER NOT NULL DEFAULT 180, `createdAt` INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `app_budgets` (`packageName` TEXT NOT NULL, `dailyWeekdayMin` INTEGER NOT NULL DEFAULT 0, `dailyWeekendMin` INTEGER NOT NULL DEFAULT 0, `weeklyMin` INTEGER NOT NULL DEFAULT 0, `remindEnabled` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`packageName`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `intentions_log` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `packageName` TEXT NOT NULL, `appName` TEXT NOT NULL, `reason` TEXT NOT NULL, `plannedMinutes` INTEGER NOT NULL DEFAULT 0, `timestamp` INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_intentions_log_timestamp` ON `intentions_log` (`timestamp`)")
+    }
+}
+
 private fun localDateKey(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toString()
 
@@ -204,6 +247,26 @@ interface GateDao {
     fun focusSessionsSince(sinceDate: String): Flow<List<FocusSession>>
     @Query("SELECT * FROM focus_sessions ORDER BY endedAt DESC")
     suspend fun allFocusSessions(): List<FocusSession>
+    @Query("UPDATE focus_sessions SET note=:note WHERE id=:id")
+    suspend fun updateFocusNote(id: Long, note: String)
+    @Query("SELECT * FROM study_subjects ORDER BY id ASC") fun studySubjects(): Flow<List<StudySubject>>
+    @Query("SELECT * FROM study_subjects ORDER BY id ASC") suspend fun allStudySubjects(): List<StudySubject>
+    @Upsert suspend fun saveSubject(subject: StudySubject): Long
+    @Query("DELETE FROM study_subjects WHERE id=:id") suspend fun removeSubject(id: Long)
+    @Query("UPDATE focus_sessions SET subjectId=0 WHERE subjectId=:subjectId") suspend fun detachSubject(subjectId: Long)
+    @Query("SELECT * FROM app_budgets ORDER BY packageName ASC") fun appBudgets(): Flow<List<AppBudget>>
+    @Query("SELECT * FROM app_budgets ORDER BY packageName ASC") suspend fun allAppBudgets(): List<AppBudget>
+    @Query("SELECT * FROM app_budgets WHERE packageName=:pkg") suspend fun budgetFor(pkg: String): AppBudget?
+    @Upsert suspend fun saveBudget(budget: AppBudget)
+    @Query("DELETE FROM app_budgets WHERE packageName=:pkg") suspend fun removeBudget(pkg: String)
+    @Query("SELECT * FROM intentions_log ORDER BY timestamp DESC") fun intentionsLog(): Flow<List<IntentionEntry>>
+    @Query("SELECT * FROM intentions_log ORDER BY timestamp DESC") suspend fun allIntentions(): List<IntentionEntry>
+    @Query("SELECT * FROM intentions_log WHERE timestamp >= :since ORDER BY timestamp DESC") fun intentionsSince(since: Long): Flow<List<IntentionEntry>>
+    @Insert suspend fun recordIntention(entry: IntentionEntry): Long
+    @Query("DELETE FROM intentions_log WHERE id=:id") suspend fun removeIntention(id: Long)
+    @Query("DELETE FROM intentions_log") suspend fun clearAllIntentions()
+    @Query("DELETE FROM intentions_log WHERE timestamp < :beforeMs") suspend fun pruneIntentionsBefore(beforeMs: Long): Int
+    @Query("SELECT COUNT(*) FROM intentions_log") suspend fun countIntentions(): Int
     @Query("SELECT EXISTS(SELECT 1 FROM token_ledger WHERE reason=:reason)") suspend fun rewarded(reason: String): Boolean
     @Query("DELETE FROM habits WHERE id=:id") suspend fun remove(id: Long)
     @Query("DELETE FROM reward_groups WHERE id=:id") suspend fun removeGroup(id: Long)
@@ -250,6 +313,9 @@ interface GateDao {
     @Query("DELETE FROM token_ledger") suspend fun wipeLedger()
     @Query("DELETE FROM app_rules") suspend fun wipeRules()
     @Query("DELETE FROM impulse_events") suspend fun wipeImpulses()
+    @Query("DELETE FROM study_subjects") suspend fun wipeSubjects()
+    @Query("DELETE FROM app_budgets") suspend fun wipeBudgets()
+    @Query("DELETE FROM intentions_log") suspend fun wipeIntentions()
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun recordCompletion(completion: HabitCompletion)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun recordFocusSession(session: FocusSession)
@@ -269,6 +335,15 @@ interface GateDao {
     @Insert suspend fun insertAllLedger(rows: List<Entry>)
     @Insert suspend fun insertAllRules(rows: List<Rule>)
     @Insert suspend fun insertAllImpulses(rows: List<Impulse>)
+    @Insert suspend fun insertAllSubjects(rows: List<StudySubject>)
+    @Insert suspend fun insertAllBudgets(rows: List<AppBudget>)
+    @Insert suspend fun insertAllIntentions(rows: List<IntentionEntry>)
+
+    @Transaction
+    suspend fun deleteSubjectAndDetach(subjectId: Long) {
+        detachSubject(subjectId)
+        removeSubject(subjectId)
+    }
 
     @Transaction
     suspend fun deleteGroupAndDetach(groupId: Long) {
@@ -395,7 +470,10 @@ interface GateDao {
         focusSessions: List<FocusSession>,
         ledger: List<Entry>,
         rules: List<Rule>,
-        impulses: List<Impulse>
+        impulses: List<Impulse>,
+        subjects: List<StudySubject> = emptyList(),
+        budgets: List<AppBudget> = emptyList(),
+        intentions: List<IntentionEntry> = emptyList()
     ) {
         wipeHabits()
         wipeGroups()
@@ -405,14 +483,20 @@ interface GateDao {
         wipeLedger()
         wipeRules()
         wipeImpulses()
+        wipeSubjects()
+        wipeBudgets()
+        wipeIntentions()
         if (groups.isNotEmpty()) insertAllGroups(groups)
         if (habits.isNotEmpty()) insertAllHabits(habits)
         if (reminders.isNotEmpty()) insertAllReminders(reminders)
         if (completions.isNotEmpty()) insertAllCompletions(completions)
+        if (subjects.isNotEmpty()) insertAllSubjects(subjects)
         if (focusSessions.isNotEmpty()) insertAllFocusSessions(focusSessions)
         if (ledger.isNotEmpty()) insertAllLedger(ledger)
         if (rules.isNotEmpty()) insertAllRules(rules)
         if (impulses.isNotEmpty()) insertAllImpulses(impulses)
+        if (budgets.isNotEmpty()) insertAllBudgets(budgets)
+        if (intentions.isNotEmpty()) insertAllIntentions(intentions)
     }
 
     @Transaction
@@ -439,9 +523,10 @@ interface GateDao {
 @Database(
     entities = [
         Habit::class, RewardGroup::class, HabitReminder::class, HabitCompletion::class,
-        FocusSession::class, Entry::class, Rule::class, Impulse::class
+        FocusSession::class, StudySubject::class, AppBudget::class, IntentionEntry::class,
+        Entry::class, Rule::class, Impulse::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class GateDatabase : RoomDatabase() {

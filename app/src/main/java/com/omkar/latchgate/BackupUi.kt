@@ -222,7 +222,8 @@ fun BackupRestoreSheet(
                         Text("App v${snap.appVersion} · Format v${snap.formatVersion}", fontSize = 12.sp, color = Muted)
                         Text(
                             "${snap.habits.size} habits · ${snap.groups.size} groups · ${snap.reminders.size} reminders · ${snap.completions.size} completions\n" +
-                                "${snap.ledger.size} ledger entries · ${snap.focusSessions.size} focus sessions · ${snap.rules.size} rules · ${snap.impulses.size} impulses",
+                                "${snap.ledger.size} ledger entries · ${snap.focusSessions.size} focus sessions · ${snap.rules.size} rules · ${snap.impulses.size} impulses\n" +
+                                "${snap.subjects.size} subjects · ${snap.budgets.size} budgets · ${snap.intentions.size} intentions",
                             fontSize = 12.sp, color = Primary, lineHeight = 18.sp
                         )
                         Button(
@@ -254,7 +255,8 @@ fun BackupRestoreSheet(
                                 repo.dao.replaceAllData(
                                     habits = snap.habits, groups = snap.groups, reminders = snap.reminders,
                                     completions = snap.completions, focusSessions = snap.focusSessions,
-                                    ledger = snap.ledger, rules = snap.rules, impulses = snap.impulses
+                                    ledger = snap.ledger, rules = snap.rules, impulses = snap.impulses,
+                                    subjects = snap.subjects, budgets = snap.budgets, intentions = snap.intentions
                                 )
                                 repo.update { current ->
                                     val merged = runCatching { JSONObject(current.extra) }.getOrDefault(JSONObject())

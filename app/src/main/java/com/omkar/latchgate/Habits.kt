@@ -103,7 +103,12 @@ fun Today(
     onOpenDeepFocus: () -> Unit,
     replay: () -> Unit,
     groups: List<RewardGroup> = emptyList(),
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    scoreResult: FocusScoreResult? = null,
+    onOpenScore: () -> Unit = {},
+    onOpenGarden: () -> Unit = {},
+    onOpenStudy: () -> Unit = {},
+    onOpenAchievements: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -207,35 +212,64 @@ fun Today(
         }
     }
 
-    FocusCard(repo, habits, p, now, onOpenDeepFocus)
+    val order = remember(p.extra) { p.todayOrder() }
+    val showScore = p.option("scoreEnabled") != "false" && p.sectionVisible("showScore")
+    val showFocus = p.sectionVisible("showFocus")
+    val showHabits = p.sectionVisible("showHabits")
+    val showGarden = p.sectionVisible("showGarden")
+    val showAch = p.option("achievementsEnabled") != "false"
 
-    Text("TODAY’S HABITS", Modifier.padding(top = 15.dp, bottom = 4.dp), fontSize = 13.sp, color = Muted)
-    if (habits.isEmpty()) {
-        Panel { Text("Add your first daily goal in Habits.", color = SecondaryText) }
-    } else if (scheduledHabits.isEmpty()) {
-        Panel { Text("Rest day — all your habits are scheduled for other days.", color = SecondaryText) }
-    }
-    scheduledHabits.forEach { h ->
-        key(h.id) {
-            val hStreak = remember(datesByHabit, h.id, h.daysMask, today) {
-                computeHabitStreak(datesByHabit[h.id].orEmpty(), h.daysMask, today)
+    order.forEach { sec ->
+        when (sec) {
+            "score" -> if (showScore) DailyFocusScoreCard(scoreResult, onOpenScore)
+            "focus" -> if (showFocus) FocusCard(repo, habits, p, now, onOpenDeepFocus)
+            "garden" -> if (showGarden || showAch) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (showGarden) OutlinedButton(onOpenGarden, Modifier.weight(1f), border = HairlineStrong) {
+                        Text("Garden", color = accent, fontSize = 12.sp)
+                    }
+                    OutlinedButton(onOpenStudy, Modifier.weight(1f), border = HairlineStrong) {
+                        Text("Study", color = Primary, fontSize = 12.sp)
+                    }
+                    if (showAch) OutlinedButton(onOpenAchievements, Modifier.weight(1f), border = HairlineStrong) {
+                        Text("Badges", color = SecondaryText, fontSize = 12.sp)
+                    }
+                }
             }
-            val groupLabel = remember(groups, h.ruleGroupId) {
-                h.ruleGroupId?.let { gid -> groups.find { it.id == gid }?.name ?: "Group" }
-            }
-            TodayHabitCard(h, hStreak.current, groupLabel, quickSeconds > 0 || pomo.isActive, accent, reduced) {
-                scope.launch {
-                    when (h.category) {
-                        Category.FOCUS_TIMER -> if (quickSeconds == 0L && !pomo.isActive) {
-                            repo.focus(ctx, h)
-                            view.pulse(Feedback.Confirm)
+            "habits" -> if (showHabits) {
+                Text("TODAY’S HABITS", Modifier.padding(top = 15.dp, bottom = 4.dp), fontSize = 13.sp, color = Muted)
+                if (habits.isEmpty()) {
+                    Panel { Text("Add your first daily goal in Habits.", color = SecondaryText) }
+                } else if (scheduledHabits.isEmpty()) {
+                    Panel { Text("Rest day — all your habits are scheduled for other days.", color = SecondaryText) }
+                }
+                scheduledHabits.forEach { h ->
+                    key(h.id) {
+                        val hStreak = remember(datesByHabit, h.id, h.daysMask, today) {
+                            computeHabitStreak(datesByHabit[h.id].orEmpty(), h.daysMask, today)
                         }
-                        Category.GOOD_APP -> ctx.packageManager.getLaunchIntentForPackage(h.targetPackageName.orEmpty())?.let { ctx.startActivity(it) }
-                        else -> {
-                            val completed = repo.dao.advance(h.id, null, dayStart(today))
-                            view.pulse(if (completed) Feedback.Confirm else Feedback.Tick)
-                            repo.syncWidgets()
-                            repo.syncReminders()
+                        val groupLabel = remember(groups, h.ruleGroupId) {
+                            h.ruleGroupId?.let { gid -> groups.find { it.id == gid }?.name ?: "Group" }
+                        }
+                        TodayHabitCard(h, hStreak.current, groupLabel, quickSeconds > 0 || pomo.isActive, accent, reduced) {
+                            scope.launch {
+                                when (h.category) {
+                                    Category.FOCUS_TIMER -> if (quickSeconds == 0L && !pomo.isActive) {
+                                        repo.focus(ctx, h)
+                                        view.pulse(Feedback.Confirm)
+                                    }
+                                    Category.GOOD_APP -> ctx.packageManager.getLaunchIntentForPackage(h.targetPackageName.orEmpty())?.let { ctx.startActivity(it) }
+                                    else -> {
+                                        val completed = repo.dao.advance(h.id, null, dayStart(today))
+                                        view.pulse(if (completed) Feedback.Confirm else Feedback.Tick)
+                                        repo.syncWidgets()
+                                        repo.syncReminders()
+                                    }
+                                }
+                            }
                         }
                     }
                 }

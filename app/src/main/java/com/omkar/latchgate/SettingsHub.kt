@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -127,14 +128,55 @@ fun SettingsHubSheet(
                 }
             }
 
-            // 2. Appearance
+            // 2. Appearance & Personalization
             SectionHeader("Appearance")
             Panel(color = CardElevated) {
-                Text("Button accent", color = SecondaryText, fontSize = 13.sp)
-                Choices(listOf("Mint", "Sky", "Violet"), prefs.number("accent").toInt(), accent) { set("accent", it) }
+                Text("Accent color (OLED #000000 preserved)", color = SecondaryText, fontSize = 13.sp)
+                val accentIdx = prefs.number("accent").toInt().coerceIn(0, accentLabels.lastIndex)
+                Choices(accentLabels, accentIdx, accent) { set("accent", it) }
+                if (accentIdx == 5) {
+                    var hexDraft by remember(prefs.extra) { mutableStateOf(prefs.option("customAccentHex").ifBlank { "#22C55E" }) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(hexDraft, { hexDraft = it.take(7) }, label = { Text("Hex (#RRGGBB)") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedButton(
+                            { set("customAccentHex", hexDraft.trim()) },
+                            enabled = parseCustomAccentArgb(hexDraft) != null,
+                            border = HairlineStrong
+                        ) { Text("Apply", color = accent) }
+                    }
+                }
+                Text("Animation intensity", color = SecondaryText, fontSize = 13.sp)
+                val animIdx = prefs.number("animIntensity").toInt().coerceIn(0, 2)
+                Choices(listOf("Standard", "Subtle", "Off"), animIdx, accent) { idx ->
+                    set("animIntensity", idx)
+                    set("reduced", idx == 2)
+                }
                 Text("Haptic feedback", color = SecondaryText, fontSize = 13.sp)
                 Choices(listOf("Standard", "Light", "Off"), prefs.number("haptics").toInt(), accent) { set("haptics", it) }
+                SettingsToggle("Compact card density", prefs.on("compactLayout")) { set("compactLayout", it) }
                 SettingsToggle("Reduced motion", prefs.on("reduced")) { set("reduced", it) }
+            }
+
+            SectionHeader("Today dashboard")
+            Panel(color = CardElevated) {
+                val order = remember(prefs.extra) { prefs.todayOrder() }
+                val secLabels = mapOf("score" to "Daily Focus Score", "focus" to "Focus Timer", "garden" to "Garden / Study / Badges", "habits" to "Today’s Habits")
+                val visKeys = mapOf("score" to "showScore", "focus" to "showFocus", "garden" to "showGarden", "habits" to "showHabits")
+                order.forEachIndexed { idx, key ->
+                    val visKey = visKeys[key] ?: return@forEachIndexed
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(secLabels[key] ?: key, Modifier.weight(1f), fontSize = 13.sp, color = SecondaryText)
+                        TextButton({
+                            if (idx > 0) {
+                                val mut = order.toMutableList()
+                                val item = mut.removeAt(idx)
+                                mut.add(idx - 1, item)
+                                set("todayOrder", mut.joinToString(","))
+                            }
+                        }, enabled = idx > 0) { Text("↑", color = if (idx > 0) accent else Muted) }
+                        Switch(prefs.sectionVisible(visKey), { set(visKey, it.toString()) })
+                    }
+                }
             }
 
             // 3. Habits
@@ -237,7 +279,8 @@ fun SettingsHubSheet(
             Panel(color = CardElevated) {
                 Text("LatchGate v$appVersion", fontWeight = FontWeight.Bold)
                 Text(
-                    "• Zero internet & zero network permissions\n• SQLCipher database + Android Keystore Tink vault\n• Room schema v4 (non-destructive upgrades)\n• No telemetry, ads, cloud backups or Device Admin",
+                    "LatchGate v$appVersion\n" +
+                        "• Zero internet & zero network permissions\n• SQLCipher database + Android Keystore Tink vault\n• Room schema v5 (non-destructive upgrades)\n• No telemetry, ads, cloud backups or Device Admin",
                     color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp
                 )
             }

@@ -127,10 +127,16 @@ data class Challenge(
 }
 
 @Composable
-fun Gate(c: Challenge, bail: () -> Unit, enter: (Int?, Int?) -> Unit) {
+fun Gate(
+    c: Challenge,
+    bail: () -> Unit,
+    onIntention: ((String, Int) -> Unit)? = null,
+    enter: (Int?, Int?) -> Unit
+) {
     val accent = LocalAccent.current
     val ask = c.prefs.on("intent") && !c.test
     var reason by remember(c) { mutableStateOf<Int?>(null) }
+    var plannedMins by remember(c) { mutableStateOf(0) }
     var mode by remember(c) { mutableStateOf(if (ask && !c.expired) "reason" else c.mode) }
     val view = LocalView.current
     val ctx = LocalContext.current
@@ -306,8 +312,17 @@ fun Gate(c: Challenge, bail: () -> Unit, enter: (Int?, Int?) -> Unit) {
                     when (mode) {
                         "reason" -> {
                             Text("Why are you opening this app?")
+                            Text("Optional planned duration", color = Muted, fontSize = 11.sp)
+                            val durOpts = listOf(0, 5, 10, 15)
+                            Choices(durOpts.map { if (it == 0) "No timer" else "${it}m" }, durOpts.indexOf(plannedMins).coerceAtLeast(0), accent) { idx ->
+                                plannedMins = durOpts[idx]
+                            }
                             intentions.forEachIndexed { i, label ->
-                                OutlinedButton({ reason = i; mode = c.copy(expired = false).mode }, Modifier.fillMaxWidth(), border = HairlineStrong) {
+                                OutlinedButton({
+                                    reason = i
+                                    onIntention?.invoke(label, plannedMins)
+                                    mode = c.copy(expired = false).mode
+                                }, Modifier.fillMaxWidth(), border = HairlineStrong) {
                                     Text(label, color = Primary)
                                 }
                             }

@@ -43,7 +43,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-val intentions = listOf("Reply", "Share", "Take a break", "Browse")
+val intentions = listOf("Reply to someone", "Study or research", "Check something specific", "Entertainment", "Just opening out of habit")
 
 fun Preferences.routines(): List<Routine> {
     val json = runCatching { JSONObject(extra) }.getOrDefault(JSONObject())

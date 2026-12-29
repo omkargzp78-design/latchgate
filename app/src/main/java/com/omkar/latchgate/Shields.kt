@@ -103,6 +103,9 @@ fun Shields(
     events: List<Impulse>,
     now: Long,
     onOpenSettings: () -> Unit = {},
+    onOpenLimits: () -> Unit = {},
+    onOpenBedtime: () -> Unit = {},
+    onOpenIntentions: () -> Unit = {},
     preview: (Challenge) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -250,6 +253,12 @@ fun Shields(
                 OutlinedButton({ showCategories = true }, Modifier.weight(1f), border = HairlineStrong) { Text("Categories", color = accent) }
                 OutlinedButton({ showAdaptive = true }, Modifier.weight(1f), border = HairlineStrong) { Text("Adaptive", color = accent) }
             }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onOpenLimits, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Limits", color = Primary, fontSize = 12.sp) }
+                OutlinedButton(onOpenBedtime, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Bedtime", color = if (p.bedtimeConfig().enabled) Amber else Primary, fontSize = 12.sp) }
+                OutlinedButton(onOpenIntentions, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Intentions", color = SecondaryText, fontSize = 12.sp) }
+            }
             Text("APPS", color = Muted, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp), fontSize = 13.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -387,6 +396,7 @@ fun Insights(
     focusSessions: List<FocusSession>,
     today: LocalDate,
     onOpenReport: () -> Unit = {},
+    smartInsights: SmartInsightsResult? = null,
     edit: () -> Unit
 ) {
     val accent = LocalAccent.current
@@ -425,6 +435,15 @@ fun Insights(
     }
     Spacer(Modifier.height(12.dp))
     WeeklySummaryCard(focusSummary, habitConsistency7d, winRatePct, peakLabel, onOpenReport)
+    smartInsights?.let { si ->
+        val ctx = LocalContext.current
+        val rulesByPkg = remember(rules) { rules.associateBy { it.packageName } }
+        SmartInsightsCard(si) { pkg ->
+            rulesByPkg[pkg]?.appName ?: runCatching {
+                ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf("Phone Unlocks", "Short-Form", "Social Taps").forEachIndexed { i, label ->
             val n = count(EventType.entries[i])

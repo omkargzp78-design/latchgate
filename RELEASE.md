@@ -1,22 +1,22 @@
-# LatchGate v1.0 · Beta 7
+# LatchGate v1.0 · Beta 8
 
 ## Highlights
 
-- **Encrypted Local Backup & Restore (`.latchgate`):** Portable password-protected backups saved through Android's Storage Access Framework using PBKDF2-HMAC-SHA256 (210k rounds) and AES-256-GCM authenticated encryption. Includes optional impulse history toggle, decrypt preview with record counts, explicit confirmation before replacing data, and transactional SQLite rollback on failure. Keystore keys, raw DB keys, and signing credentials are never exported.
-- **Privacy & Data Management Dashboard:** Inspect encrypted database size, record counts, permission health, NFC status, and last backup time. Configure automatic retention (`7/30/90/180 days` or `Keep forever`) and selectively clear impulses, focus sessions, usage-derived analytics, or individual habit history while preserving pass balances and reward deduplication.
-- **Optional NFC Habit Check-Ins:** Link a tag's SHA-256 UID hash (read-only with `FLAG_READER_SKIP_NDEF_CHECK` — never writes tags and skips NDEF/payment payloads) to complete habits on tap with 3-second debounce, haptics, and daily reward dedup. Manual check-in always remains available.
-- **Multiple Habit Reward Groups:** Create custom groups with names, icons, colors, `Any X of Y` or `Complete all` rules, configurable pass rewards (`10/15/20/30/45m`), weekday schedules, progress cards, and full CRUD. Legacy Beta 6 Group 1 habits migrate seamlessly.
-- **Smart Local Habit Reminders:** Optional `WorkManager`-backed reminders (zero exact-alarm permissions) with multiple times per habit, weekday masks, snooze/skip/done notification actions, automatic suppression of completed habits, and overnight quiet hours.
-- **Six OLED Home Screen Widgets:** Preserves Daily Progress (`2×2`) and Today's Habits (`4×2`) and adds Focus Timer (`4×1`), Shield Status (`2×1`), Habit Calendar (`4×2`), and Pass Wallet (`2×2`). Includes optional **Widget Privacy Mode** and 600ms tap deduplication.
-- **Weekly Productivity Report & Shareable Image:** Factual week-over-week metrics, top distracting apps, most productive day, longest focus, gate bailouts, passes earned/spent, and explicit on-device `1080×1350` OLED PNG export via non-exported `FileProvider` with optional app-name hiding.
-- **10-Section Settings Hub & Reliability Audit:** Unified Settings sheet covering General, Appearance, Habits, Focus, Shields, Notifications, Widgets, Privacy & Data, Backup & Restore, and About LatchGate. Fixes Pomodoro cycle counting in reports, DST-safe adaptive day tracking, idle UI clock cadence, overlay lifecycle owner cleanup, and periodic Monitor app-list refresh.
+- **Smart Insights Engine (100% Offline):** Peak distraction hours, daily vs 7-day average trends, frequently reopened apps, focus consistency improvements, and deterministic actionable suggestions — displaying honest insufficient-data states when history is sparse.
+- **Daily Focus Score (0–100):** Transparent formula (`30%` Habits, `30%` Focus goal, `25%` Screen limits, `15%` Intentional opens) with proportional reweighting when categories are unavailable, animated score ring, breakdown sheet, 7-day history bars, configurable daily focus goal, and disable toggle.
+- **Smart App Limits:** Optional weekday/weekend daily and weekly minute budgets, remaining-time progress bars, historical suggested limits requiring explicit approval before applying, and emergency/system exclusions kept intact.
+- **Focus Garden:** Pure Compose Canvas botanical illustrations (`Seed`, `Sprout`, `Growing`, `Mature` across 6 species) grown from real focus sessions. Plants never die on missed days — zero purchases, gambling, or guilt mechanics.
+- **Study Dashboard:** Custom subjects with icons, colors, daily/weekly goals, subject-linked Pomodoro sessions, weekly share, editable session notes, and a 28-day focus heatmap.
+- **Intentional App Opening:** Quick choices (`Reply to someone`, `Study or research`, `Check something specific`, `Entertainment`, `Just opening out of habit`), optional planned durations (`5/10/15m`) with gentle `WorkManager` check-in notifications, local log storage, and individual/full deletion.
+- **Bedtime Mode:** Per-weekday overnight-safe schedules, wind-down lead times, optional dimmed OLED interface overlay, and selected-app restrictions preserving emergency access and Master Pause.
+- **Premium Personalization & Achievements:** 6 OLED accent themes (`Emerald`, `Ocean`, `Purple`, `Amber`, `Mono`, validated `Custom` hex), animation intensity (`Standard`, `Subtle`, `Off`), compact/comfortable card density, customizable Today card order & visibility toggles, and 7 optional non-punitive milestone achievements.
 
 ## Upgrade & Data Safety
 
-Install over a previous signed beta on Android 9 or later using the same release signing key. Room migrates cleanly without destructive fallbacks (`v1 → v2 → v3 → v4`, `v2 → v3 → v4`, and `v3 → v4`). Zero internet or network permissions are requested, `allowBackup="false"` remains enforced, and all action receivers and `FileProvider` are strictly `exported="false"`.
+Install over any previous signed beta on Android 9+ using the same release signing key. Room migrates cleanly without destructive fallbacks (`v1 → v2 → v3 → v4 → v5`, `v2 → …`, `v3 → …`, `v4 → v5`). `.latchgate` backup format `v2` includes subjects, app budgets, session notes, and optional intentions while remaining fully backward-compatible with Beta 7 (`v1`) backups. Zero internet or network permissions are requested.
 
 ## Limitations
 
-- Physical-device testing (including real NFC tag taps, live CMF Phone 1 120Hz scrolling, home screen widget pinning/resizing across launchers, `WorkManager` reminder delivery in Doze, and live Beta 6 → Beta 7 SQLCipher upgrade) remains pending.
-- Shareable report PNG generation relies on Android's system share sheet and `FileProvider`.
-- 30-day screen-time summaries depend on Android's retained `INTERVAL_DAILY` usage history and are labeled as estimates.
+- Physical-device validation (including CMF Phone 1 120Hz OLED rendering, live Beta 7 → Beta 8 SQLCipher upgrade, real UsageStats budget reminders, Bedtime Mode overnight transitions, and Focus Garden/Study UX in daily use) remains pending.
+- Live screen-time budget adherence (`25%` weight) is currently evaluated inside **Smart App Limits** and excluded/reweighted in the quick Today score ring until UsageStats polling is opted in directly.
+- Automated verification runs on blank Android 15 cloud emulators with fictional data.

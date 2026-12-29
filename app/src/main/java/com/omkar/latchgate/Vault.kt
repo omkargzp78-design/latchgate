@@ -92,6 +92,7 @@ class Repository private constructor(
         val cutoffDate = retentionCutoffDateKey(days, java.time.LocalDate.now()) ?: return
         dao.pruneImpulsesBefore(cutoffMs)
         dao.pruneFocusBefore(cutoffDate)
+        dao.pruneIntentionsBefore(cutoffMs)
     }
 
     companion object {
@@ -107,7 +108,7 @@ class Repository private constructor(
             }
             System.loadLibrary("sqlcipher")
             val database = Room.databaseBuilder(app, GateDatabase::class.java, "gate.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .openHelperFactory(SupportOpenHelperFactory(state.key.copyOf()))
                 .build()
             database.openHelper.writableDatabase

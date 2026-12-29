@@ -203,7 +203,9 @@ class Monitor : Service() {
         val changed = pkg != current
         if (changed) { clear(); current = pkg }
         val target = allowed[pkg] ?: return
-        val tier = schedules.tierFor(pkg, java.time.LocalDateTime.now())
+        val nowDt = java.time.LocalDateTime.now()
+        val bedtimeTier = if (options.bedtimeConfig().shouldRestrict(pkg, nowDt)) Tier.SENTENCE_ONLY else null
+        val tier = schedules.tierFor(pkg, nowDt) ?: bedtimeTier
         val boundary = tier != overrideTier
         overrideTier = tier
         if (boundary) hide()
@@ -317,7 +319,25 @@ class Monitor : Service() {
             CompositionLocalProvider(LocalAccent provides accent, LocalReducedMotion provides reduced) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = accent, onPrimary = Color.Black, onBackground = Primary, background = Color.Black)) {
                     CompositionLocalProvider(LocalContentColor provides Primary) {
-                        Gate(c, ::bail) { mins, reason ->
+                        Gate(
+                            c,
+                            ::bail,
+                            onIntention = { label, plannedMins ->
+                                scope.launch {
+                                    repo.dao.recordIntention(
+                                        IntentionEntry(
+                                            packageName = c.rule.packageName,
+                                            appName = c.rule.appName,
+                                            reason = label,
+                                            plannedMinutes = plannedMins
+                                        )
+                                    )
+                                    if (plannedMins > 0) {
+                                        scheduleIntentionReminder(this@Monitor, c.rule.appName, label, plannedMins)
+                                    }
+                                }
+                            }
+                        ) { mins, reason ->
                             if (!busy && overlay === view) {
                                 busy = true
                                 scope.launch {

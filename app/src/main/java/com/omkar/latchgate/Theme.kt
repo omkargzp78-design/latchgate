@@ -55,8 +55,16 @@ val HairlineStrong = BorderStroke(1.dp, Color(0xFF292932))
 val Counter = TextStyle(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum", fontSize = 14.sp)
 val motion = spring<Float>(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)
 
-val accentsUI = listOf(Mint, Color(0xFF55C7FF), Color(0xFFC7A1FF))
-val accentHexes = listOf(0xFF22C55E.toInt(), 0xFF55C7FF.toInt(), 0xFFC7A1FF.toInt())
+val accentsUI = listOf(Mint, Color(0xFF38BDF8), Color(0xFFA855F7), Amber, Color(0xFFE4E4E7))
+val accentHexes = listOf(0xFF22C55E.toInt(), 0xFF38BDF8.toInt(), 0xFFA855F7.toInt(), 0xFFF59E0B.toInt(), 0xFFE4E4E7.toInt())
+val accentLabels = listOf("Emerald", "Ocean", "Purple", "Amber", "Mono", "Custom")
+
+fun parseCustomAccentArgb(hexRaw: String): Int? {
+    val clean = hexRaw.trim().removePrefix("#")
+    if (clean.length != 6 || !clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+    val rgb = clean.toLong(16).toInt()
+    return (0xFF000000.toInt() or rgb)
+}
 
 data class HabitColorOption(val name: String, val color: Color, val argb: Int)
 
@@ -73,11 +81,19 @@ val habitColorOptions = listOf(
 
 fun habitColor(index: Int): Color = habitColorOptions.getOrElse(index) { habitColorOptions.first() }.color
 fun habitColorArgb(index: Int): Int = habitColorOptions.getOrElse(index) { habitColorOptions.first() }.argb
-fun accentFor(prefs: Preferences?): Color = accentsUI.getOrElse(prefs?.number("accent")?.toInt() ?: 0) { Mint }
-fun accentArgbFor(prefs: Preferences?): Int = accentHexes.getOrElse(prefs?.number("accent")?.toInt() ?: 0) { accentHexes.first() }
+fun accentArgbFor(prefs: Preferences?): Int {
+    val idx = prefs?.number("accent")?.toInt() ?: 0
+    if (idx == 5) {
+        parseCustomAccentArgb(prefs?.option("customAccentHex").orEmpty())?.let { return it }
+    }
+    return accentHexes.getOrElse(idx) { accentHexes.first() }
+}
+fun accentFor(prefs: Preferences?): Color = Color(accentArgbFor(prefs))
 
 val LocalAccent = compositionLocalOf { Mint }
 val LocalReducedMotion = compositionLocalOf { false }
+val LocalCompact = compositionLocalOf { false }
+val LocalAnimIntensity = compositionLocalOf { 0 } // 0=Standard, 1=Subtle, 2=Off
 
 @Composable
 fun Panel(
@@ -86,13 +102,14 @@ fun Panel(
     color: Color = CardBlack,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val compact = LocalCompact.current
     Surface(
-        modifier.fillMaxWidth().padding(vertical = 6.dp),
-        shape = RoundedCornerShape(18.dp),
+        modifier.fillMaxWidth().padding(vertical = if (compact) 4.dp else 6.dp),
+        shape = RoundedCornerShape(if (compact) 14.dp else 18.dp),
         border = border,
         color = color
     ) {
-        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        Column(Modifier.padding(if (compact) 12.dp else 15.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp), content = content)
     }
 }
 

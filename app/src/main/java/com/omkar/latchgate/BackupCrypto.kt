@@ -9,7 +9,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-const val BACKUP_FORMAT_VERSION: Short = 1
+const val BACKUP_FORMAT_VERSION: Short = 2
 const val BACKUP_PBKDF2_ITERATIONS: Int = 210_000
 private const val BACKUP_SALT_BYTES = 16
 private const val BACKUP_IV_BYTES = 12

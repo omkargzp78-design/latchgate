@@ -2,10 +2,10 @@
 
 ## Current Baseline
 
-- **Target release:** `v1.0.0-beta.7` (`versionCode = 7`, Room schema `v4`)
-- **Published prior release:** `v1.0.0-beta.6` (`versionCode = 6`, Room schema `v3`)
+- **Target release:** `v1.0.0-beta.8` (`versionCode = 8`, Room schema `v5`)
+- **Published prior release:** `v1.0.0-beta.7` (`versionCode = 7`, Room schema `v4`)
 - **Signing cert SHA-256 fingerprint:** `c31fdda30a6d1af07d16c7ae25327a95ad66ccaee4815100dc2cda9fb756b6b7`
-- **Database migrations:** `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4` (all non-destructive; schemas `1.json`–`4.json` committed under `app/schemas/com.omkar.latchgate.GateDatabase/`)
+- **Database migrations:** `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (all non-destructive; schemas `1.json`–`5.json` committed under `app/schemas/com.omkar.latchgate.GateDatabase/`)
 - **Exported components:** `MainActivity`, system-bound `DoomscrollAccessibilityService` (`BIND_ACCESSIBILITY_SERVICE`), `FocusTileService` & `ShieldsTileService` (`BIND_QUICK_SETTINGS_TILE`), and 6 widget providers (`ProgressWidget`, `ChecklistWidget`, `FocusTimerWidget`, `ShieldStatusWidget`, `HabitCalendarWidget`, `PassWalletWidget`).
 - **Strictly non-exported helpers:** `Monitor`, `WidgetActionReceiver`, `FocusActionReceiver`, `ReminderActionReceiver`, and `androidx.core.content.FileProvider` (`${applicationId}.reports`).
 
@@ -18,7 +18,7 @@ On the Intel Pentium 4417U / 4 GB RAM laptop, run heavy Gradle builds and emulat
 node tools/test-storage.mjs
 ```
 
-CI runs `:app:assembleRelease`, `./tools/Check-Manifest.ps1 release`, `node tools/test-storage.mjs`, `SearchTest.java`, `Beta4Test.java`, `Beta5Test.java`, `Beta6Test.java`, `Beta7Test.java`, and blank Android 15 emulator smoke tests (`python3 tools/screenshots.py`) using an ephemeral throwaway keystore deleted immediately after signing on the runner.
+CI runs `:app:assembleRelease`, `./tools/Check-Manifest.ps1 release`, `node tools/test-storage.mjs`, `SearchTest.java`, `Beta4Test.java`, `Beta5Test.java`, `Beta6Test.java`, `Beta7Test.java`, `Beta8Test.java`, and blank Android 15 emulator smoke tests (`python3 tools/screenshots.py`) using an ephemeral throwaway keystore deleted immediately after signing on the runner.
 
 ## Local Signing
 
