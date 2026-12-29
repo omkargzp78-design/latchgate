@@ -5,6 +5,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 enum class Category { FOCUS_TIMER, GOOD_APP, HEALTH, DEV_CUSTOM, MANUAL }
@@ -27,7 +28,34 @@ data class Habit(
     @ColumnInfo(defaultValue = "'check'") val iconKey: String = "check",
     @ColumnInfo(defaultValue = "0") val colorIndex: Int = 0,
     @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
+    @ColumnInfo(defaultValue = "127") val daysMask: Int = 127,
+    @ColumnInfo(defaultValue = "''") val nfcTagId: String = ""
+)
+
+@Entity(tableName = "reward_groups")
+data class RewardGroup(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo(defaultValue = "'check'") val iconKey: String = "check",
+    @ColumnInfo(defaultValue = "0") val colorIndex: Int = 0,
+    @ColumnInfo(defaultValue = "2") val requiredCount: Int = 2,
+    @ColumnInfo(defaultValue = "0") val requireAll: Int = 0,
+    @ColumnInfo(defaultValue = "15") val rewardMinutes: Int = 15,
     @ColumnInfo(defaultValue = "127") val daysMask: Int = 127
+)
+
+@Entity(
+    tableName = "habit_reminders",
+    indices = [Index("habitId")]
+)
+data class HabitReminder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitId: Long,
+    val minuteOfDay: Int,
+    @ColumnInfo(defaultValue = "127") val daysMask: Int = 127,
+    @ColumnInfo(defaultValue = "1") val enabled: Int = 1,
+    @ColumnInfo(defaultValue = "''") val skippedDateKey: String = "",
+    @ColumnInfo(defaultValue = "0") val snoozedUntil: Long = 0
 )
 
 @Entity(
@@ -125,6 +153,16 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `habits` ADD COLUMN `nfcTagId` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `reward_groups` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `iconKey` TEXT NOT NULL DEFAULT 'check', `colorIndex` INTEGER NOT NULL DEFAULT 0, `requiredCount` INTEGER NOT NULL DEFAULT 2, `requireAll` INTEGER NOT NULL DEFAULT 0, `rewardMinutes` INTEGER NOT NULL DEFAULT 15, `daysMask` INTEGER NOT NULL DEFAULT 127)")
+        db.execSQL("INSERT OR IGNORE INTO `reward_groups` (`id`, `name`, `iconKey`, `colorIndex`, `requiredCount`, `requireAll`, `rewardMinutes`, `daysMask`) SELECT 1, 'Daily group', 'check', 0, 2, 0, 15, 127 WHERE EXISTS (SELECT 1 FROM `habits` WHERE `ruleGroupId` = 1)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `habit_reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `habitId` INTEGER NOT NULL, `minuteOfDay` INTEGER NOT NULL, `daysMask` INTEGER NOT NULL DEFAULT 127, `enabled` INTEGER NOT NULL DEFAULT 1, `skippedDateKey` TEXT NOT NULL DEFAULT '', `snoozedUntil` INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_habit_reminders_habitId` ON `habit_reminders` (`habitId`)")
+    }
+}
+
 private fun localDateKey(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toString()
 
@@ -132,10 +170,18 @@ private fun localDateKey(millis: Long): String =
 interface GateDao {
     @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC") fun habits(): Flow<List<Habit>>
     @Query("SELECT * FROM habits ORDER BY sortOrder ASC, id ASC") suspend fun allHabits(): List<Habit>
+    @Query("SELECT * FROM reward_groups ORDER BY id ASC") fun rewardGroups(): Flow<List<RewardGroup>>
+    @Query("SELECT * FROM reward_groups ORDER BY id ASC") suspend fun allRewardGroups(): List<RewardGroup>
+    @Query("SELECT * FROM reward_groups WHERE id=:id") suspend fun rewardGroup(id: Long): RewardGroup?
+    @Query("SELECT * FROM habit_reminders ORDER BY minuteOfDay ASC, id ASC") fun reminders(): Flow<List<HabitReminder>>
+    @Query("SELECT * FROM habit_reminders ORDER BY minuteOfDay ASC, id ASC") suspend fun allReminders(): List<HabitReminder>
+    @Query("SELECT * FROM habit_reminders WHERE habitId=:habitId ORDER BY minuteOfDay ASC") suspend fun remindersForHabit(habitId: Long): List<HabitReminder>
+    @Query("SELECT * FROM habit_reminders WHERE id=:id") suspend fun reminderById(id: Long): HabitReminder?
     @Query("SELECT * FROM app_rules ORDER BY appName") fun rules(): Flow<List<Rule>>
     @Query("SELECT * FROM app_rules ORDER BY appName") suspend fun allRules(): List<Rule>
     @Query("SELECT * FROM impulse_events WHERE timestamp >= :since ORDER BY timestamp")
     fun events(since: Long): Flow<List<Impulse>>
+    @Query("SELECT * FROM impulse_events ORDER BY timestamp ASC") suspend fun allImpulses(): List<Impulse>
     @Query("SELECT COALESCE(SUM(deltaPasses),0) FROM token_ledger") fun passes(): Flow<Int>
     @Query("SELECT COALESCE(SUM(deltaPasses),0) FROM token_ledger") suspend fun passCount(): Int
     @Query("SELECT COALESCE(SUM(deltaPasses * durationMinutes),0) FROM token_ledger")
@@ -143,8 +189,10 @@ interface GateDao {
     @Query("SELECT COALESCE(SUM(deltaPasses * durationMinutes),0) FROM token_ledger")
     suspend fun minuteCount(): Int
     @Query("SELECT * FROM habits WHERE id=:id") suspend fun byId(id: Long): Habit?
+    @Query("SELECT * FROM habits WHERE nfcTagId=:tagHash AND nfcTagId != '' LIMIT 1") suspend fun habitByNfcTag(tagHash: String): Habit?
     @Query("SELECT * FROM app_rules WHERE packageName=:pkg") suspend fun rule(pkg: String): Rule?
     @Query("SELECT * FROM token_ledger ORDER BY timestamp DESC") fun ledger(): Flow<List<Entry>>
+    @Query("SELECT * FROM token_ledger ORDER BY timestamp ASC") suspend fun allLedger(): List<Entry>
     @Query("SELECT * FROM token_ledger WHERE deltaPasses > 0 ORDER BY timestamp DESC") suspend fun earnedLedger(): List<Entry>
     @Query("SELECT * FROM habit_completions WHERE dateKey >= :sinceDate ORDER BY dateKey ASC")
     fun completionsSince(sinceDate: String): Flow<List<HabitCompletion>>
@@ -158,6 +206,13 @@ interface GateDao {
     suspend fun allFocusSessions(): List<FocusSession>
     @Query("SELECT EXISTS(SELECT 1 FROM token_ledger WHERE reason=:reason)") suspend fun rewarded(reason: String): Boolean
     @Query("DELETE FROM habits WHERE id=:id") suspend fun remove(id: Long)
+    @Query("DELETE FROM reward_groups WHERE id=:id") suspend fun removeGroup(id: Long)
+    @Query("UPDATE habits SET ruleGroupId=NULL WHERE ruleGroupId=:groupId") suspend fun detachGroup(groupId: Long)
+    @Query("DELETE FROM habit_reminders WHERE id=:id") suspend fun removeReminder(id: Long)
+    @Query("DELETE FROM habit_reminders WHERE habitId=:habitId") suspend fun removeRemindersForHabit(habitId: Long)
+    @Query("UPDATE habit_reminders SET skippedDateKey=:dateKey WHERE id=:id") suspend fun skipReminder(id: Long, dateKey: String)
+    @Query("UPDATE habit_reminders SET snoozedUntil=:until WHERE id=:id") suspend fun snoozeReminder(id: Long, until: Long)
+    @Query("UPDATE habits SET nfcTagId=:tagHash WHERE id=:id") suspend fun setNfcTag(id: Long, tagHash: String)
     @Query("UPDATE habits SET currentValue=0, isCompletedToday=0 WHERE lastSyncedAt < :day AND (currentValue>0 OR isCompletedToday=1)")
     suspend fun reset(day: Long)
     @Query("UPDATE habits SET sortOrder=:sortOrder WHERE id=:id")
@@ -170,14 +225,72 @@ interface GateDao {
     suspend fun clearCategory(categoryId: String)
     @Query("SELECT * FROM habits WHERE ruleGroupId=1 AND isCompletedToday=1 AND lastSyncedAt>=:day")
     suspend fun grouped(day: Long): List<Habit>
+    @Query("SELECT * FROM habits WHERE ruleGroupId=:groupId")
+    suspend fun groupMembers(groupId: Long): List<Habit>
     @Query("SELECT durationMinutes FROM token_ledger GROUP BY durationMinutes HAVING SUM(deltaPasses)>0 ORDER BY durationMinutes LIMIT 1")
     suspend fun nextPass(): Int?
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun recordCompletion(completion: HabitCompletion)
+    // Privacy dashboard counts & selective clearing (token_ledger is preserved for reward dedup & balances).
+    @Query("SELECT COUNT(*) FROM impulse_events") suspend fun countImpulses(): Int
+    @Query("SELECT COUNT(*) FROM focus_sessions") suspend fun countFocusSessions(): Int
+    @Query("SELECT COUNT(*) FROM habit_completions") suspend fun countCompletions(): Int
+    @Query("SELECT COUNT(*) FROM app_rules") suspend fun countRules(): Int
+    @Query("DELETE FROM impulse_events WHERE timestamp < :beforeMs") suspend fun pruneImpulsesBefore(beforeMs: Long): Int
+    @Query("DELETE FROM focus_sessions WHERE dateKey < :beforeDate") suspend fun pruneFocusBefore(beforeDate: String): Int
+    @Query("DELETE FROM impulse_events") suspend fun clearAllImpulses()
+    @Query("DELETE FROM focus_sessions") suspend fun clearAllFocusSessions()
+    @Query("DELETE FROM habit_completions WHERE habitId=:habitId") suspend fun clearHabitHistory(habitId: Long)
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun recordFocusSession(session: FocusSession)
+    // Restore wipe helpers (only invoked inside atomic replaceAllData transaction).
+    @Query("DELETE FROM habits") suspend fun wipeHabits()
+    @Query("DELETE FROM reward_groups") suspend fun wipeGroups()
+    @Query("DELETE FROM habit_reminders") suspend fun wipeReminders()
+    @Query("DELETE FROM habit_completions") suspend fun wipeCompletions()
+    @Query("DELETE FROM focus_sessions") suspend fun wipeFocusSessions()
+    @Query("DELETE FROM token_ledger") suspend fun wipeLedger()
+    @Query("DELETE FROM app_rules") suspend fun wipeRules()
+    @Query("DELETE FROM impulse_events") suspend fun wipeImpulses()
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun recordCompletion(completion: HabitCompletion)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun recordFocusSession(session: FocusSession)
+    @Upsert suspend fun saveGroup(group: RewardGroup): Long
+    @Upsert suspend fun saveReminder(reminder: HabitReminder): Long
+    @Insert suspend fun insertHabit(habit: Habit): Long
+    @Upsert suspend fun save(habit: Habit)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun ensure(rule: Rule)
+    @Upsert suspend fun save(rule: Rule)
+    @Insert suspend fun record(event: Impulse)
+    @Insert suspend fun append(entry: Entry)
+    @Insert suspend fun insertAllHabits(rows: List<Habit>)
+    @Insert suspend fun insertAllGroups(rows: List<RewardGroup>)
+    @Insert suspend fun insertAllReminders(rows: List<HabitReminder>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAllCompletions(rows: List<HabitCompletion>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAllFocusSessions(rows: List<FocusSession>)
+    @Insert suspend fun insertAllLedger(rows: List<Entry>)
+    @Insert suspend fun insertAllRules(rows: List<Rule>)
+    @Insert suspend fun insertAllImpulses(rows: List<Impulse>)
+
+    @Transaction
+    suspend fun deleteGroupAndDetach(groupId: Long) {
+        detachGroup(groupId)
+        removeGroup(groupId)
+    }
+
+    @Transaction
+    suspend fun setGroupMembers(groupId: Long, memberIds: Set<Long>) {
+        allHabits().forEach { h ->
+            when {
+                h.id in memberIds && h.ruleGroupId != groupId -> save(h.copy(ruleGroupId = groupId))
+                h.id !in memberIds && h.ruleGroupId == groupId -> save(h.copy(ruleGroupId = null))
+            }
+        }
+    }
+
+    @Transaction
+    suspend fun deleteHabitAndReminders(habitId: Long) {
+        removeRemindersForHabit(habitId)
+        remove(habitId)
+    }
 
     @Transaction
     suspend fun applyBulkCategoryTier(packages: List<String>, tier: Tier) {
@@ -203,11 +316,29 @@ interface GateDao {
         if (value == previous) return false
         val complete = value == h.targetValue
         val now = System.currentTimeMillis()
+        val dateKey = localDateKey(day)
+        val today = LocalDate.parse(dateKey)
         save(h.copy(currentValue = value, isCompletedToday = complete, lastSyncedAt = now))
         if (complete) {
-            recordCompletion(HabitCompletion(habitId = id, dateKey = localDateKey(day), completedAt = now))
-            if (h.ruleGroupId == null) award("habit/$id/$day", h.rewardMinutes)
-            else if (grouped(day).size >= 2) award("group/$day", 15)
+            recordCompletion(HabitCompletion(habitId = id, dateKey = dateKey, completedAt = now))
+            val groupId = h.ruleGroupId
+            if (groupId == null) {
+                award("habit/$id/$day", h.rewardMinutes)
+            } else {
+                val group = rewardGroup(groupId)
+                val members = groupMembers(groupId)
+                val completedIds = members.filter { it.isCompletedToday && it.lastSyncedAt >= day }.map { it.id }.toSet()
+                val reqCount = group?.requiredCount ?: 2
+                val reqAll = group?.requireAll == 1
+                val mask = group?.daysMask ?: ALL_DAYS_MASK
+                val reward = group?.rewardMinutes ?: 15
+                val progress = evaluateGroupProgress(members.map { it.id }, completedIds, reqCount, reqAll, mask, today)
+                if (progress.qualified) {
+                    val key = groupRewardKey(groupId, dateKey)
+                    val legacyHit = groupId == 1L && rewarded(legacyGroupRewardKey(day))
+                    if (!legacyHit) award(key, reward)
+                }
+            }
         }
         return complete
     }
@@ -232,13 +363,13 @@ interface GateDao {
     suspend fun edit(id: Long, changes: Habit) {
         val current = byId(id) ?: return
         val safeDays = if ((changes.daysMask and 127) == 0) current.daysMask else (changes.daysMask and 127)
-        // Visual customization and weekday schedule do not alter today's settled reward.
         save(if (current.isCompletedToday) {
             current.copy(
                 title = changes.title,
                 iconKey = changes.iconKey,
                 colorIndex = changes.colorIndex,
-                daysMask = safeDays
+                daysMask = safeDays,
+                nfcTagId = changes.nfcTagId
             )
         } else {
             current.copy(
@@ -248,9 +379,40 @@ interface GateDao {
                 ruleGroupId = changes.ruleGroupId,
                 iconKey = changes.iconKey,
                 colorIndex = changes.colorIndex,
-                daysMask = safeDays
+                daysMask = safeDays,
+                nfcTagId = changes.nfcTagId
             )
         })
+    }
+
+    /** Atomic full-database replacement with automatic SQLite rollback on any error. */
+    @Transaction
+    suspend fun replaceAllData(
+        habits: List<Habit>,
+        groups: List<RewardGroup>,
+        reminders: List<HabitReminder>,
+        completions: List<HabitCompletion>,
+        focusSessions: List<FocusSession>,
+        ledger: List<Entry>,
+        rules: List<Rule>,
+        impulses: List<Impulse>
+    ) {
+        wipeHabits()
+        wipeGroups()
+        wipeReminders()
+        wipeCompletions()
+        wipeFocusSessions()
+        wipeLedger()
+        wipeRules()
+        wipeImpulses()
+        if (groups.isNotEmpty()) insertAllGroups(groups)
+        if (habits.isNotEmpty()) insertAllHabits(habits)
+        if (reminders.isNotEmpty()) insertAllReminders(reminders)
+        if (completions.isNotEmpty()) insertAllCompletions(completions)
+        if (focusSessions.isNotEmpty()) insertAllFocusSessions(focusSessions)
+        if (ledger.isNotEmpty()) insertAllLedger(ledger)
+        if (rules.isNotEmpty()) insertAllRules(rules)
+        if (impulses.isNotEmpty()) insertAllImpulses(impulses)
     }
 
     @Transaction
@@ -272,18 +434,14 @@ interface GateDao {
             recordCompletion(HabitCompletion(habitId = habitId, dateKey = dateKey, completedAt = entry.timestamp))
         }
     }
-
-    @Insert suspend fun insertHabit(habit: Habit): Long
-    @Upsert suspend fun save(habit: Habit)
-    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun ensure(rule: Rule)
-    @Upsert suspend fun save(rule: Rule)
-    @Insert suspend fun record(event: Impulse)
-    @Insert suspend fun append(entry: Entry)
 }
 
 @Database(
-    entities = [Habit::class, HabitCompletion::class, FocusSession::class, Entry::class, Rule::class, Impulse::class],
-    version = 3,
+    entities = [
+        Habit::class, RewardGroup::class, HabitReminder::class, HabitCompletion::class,
+        FocusSession::class, Entry::class, Rule::class, Impulse::class
+    ],
+    version = 4,
     exportSchema = true
 )
 abstract class GateDatabase : RoomDatabase() {

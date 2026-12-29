@@ -1,5 +1,6 @@
 package com.omkar.latchgate
 
+import android.app.TimePickerDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -41,7 +42,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +49,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -100,7 +101,9 @@ fun Today(
     now: Long,
     p: Preferences,
     onOpenDeepFocus: () -> Unit,
-    replay: () -> Unit
+    replay: () -> Unit,
+    groups: List<RewardGroup> = emptyList(),
+    onOpenSettings: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -217,7 +220,10 @@ fun Today(
             val hStreak = remember(datesByHabit, h.id, h.daysMask, today) {
                 computeHabitStreak(datesByHabit[h.id].orEmpty(), h.daysMask, today)
             }
-            TodayHabitCard(h, hStreak.current, quickSeconds > 0 || pomo.isActive, accent, reduced) {
+            val groupLabel = remember(groups, h.ruleGroupId) {
+                h.ruleGroupId?.let { gid -> groups.find { it.id == gid }?.name ?: "Group" }
+            }
+            TodayHabitCard(h, hStreak.current, groupLabel, quickSeconds > 0 || pomo.isActive, accent, reduced) {
                 scope.launch {
                     when (h.category) {
                         Category.FOCUS_TIMER -> if (quickSeconds == 0L && !pomo.isActive) {
@@ -225,12 +231,11 @@ fun Today(
                             view.pulse(Feedback.Confirm)
                         }
                         Category.GOOD_APP -> ctx.packageManager.getLaunchIntentForPackage(h.targetPackageName.orEmpty())?.let { ctx.startActivity(it) }
-                        else -> if (repo.dao.advance(h.id, null, dayStart(today))) {
-                            view.pulse(Feedback.Confirm)
+                        else -> {
+                            val completed = repo.dao.advance(h.id, null, dayStart(today))
+                            view.pulse(if (completed) Feedback.Confirm else Feedback.Tick)
                             repo.syncWidgets()
-                        } else {
-                            view.pulse(Feedback.Tick)
-                            repo.syncWidgets()
+                            repo.syncReminders()
                         }
                     }
                 }
@@ -258,7 +263,10 @@ fun Today(
                         val hStreak = remember(datesByHabit, h.id, h.daysMask, today) {
                             computeHabitStreak(datesByHabit[h.id].orEmpty(), h.daysMask, today)
                         }
-                        TodayHabitCard(h, hStreak.current, quickSeconds > 0 || pomo.isActive, accent, reduced) {
+                        val groupLabel = remember(groups, h.ruleGroupId) {
+                            h.ruleGroupId?.let { gid -> groups.find { it.id == gid }?.name ?: "Group" }
+                        }
+                        TodayHabitCard(h, hStreak.current, groupLabel, quickSeconds > 0 || pomo.isActive, accent, reduced) {
                             scope.launch {
                                 when (h.category) {
                                     Category.FOCUS_TIMER -> if (quickSeconds == 0L && !pomo.isActive) repo.focus(ctx, h)
@@ -266,6 +274,7 @@ fun Today(
                                     else -> if (repo.dao.advance(h.id, null, dayStart(today))) {
                                         view.pulse(Feedback.Confirm)
                                         repo.syncWidgets()
+                                        repo.syncReminders()
                                     }
                                 }
                             }
@@ -276,13 +285,17 @@ fun Today(
         }
     }
 
-    TextButton(replay) { Text("Replay intro & permissions", color = SecondaryText) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(replay) { Text("Replay intro & permissions", color = SecondaryText) }
+        TextButton(onOpenSettings) { Text("Settings", color = accent) }
+    }
 }
 
 @Composable
 private fun TodayHabitCard(
     h: Habit,
     streakDays: Int,
+    groupLabel: String?,
     focusBusy: Boolean,
     accent: Color,
     reduced: Boolean,
@@ -330,7 +343,7 @@ private fun TodayHabitCard(
                     color = if (h.isCompletedToday) color else Primary
                 )
                 Badge(
-                    if (h.ruleGroupId != null) "Group" else "+${h.rewardMinutes}m",
+                    groupLabel ?: "+${h.rewardMinutes}m",
                     if (h.isCompletedToday) Muted else accent
                 )
             }
@@ -354,10 +367,17 @@ fun Habits(
     completions: List<HabitCompletion>,
     targets: List<Target>,
     prefs: Preferences,
-    today: LocalDate
+    today: LocalDate,
+    groups: List<RewardGroup> = emptyList(),
+    reminders: List<HabitReminder> = emptyList(),
+    nfcState: NfcAvailability = NfcAvailability.NOT_SUPPORTED,
+    scanningTagActive: Boolean = false,
+    onRequestNfcScan: ((String) -> Unit) -> Unit = {},
+    onCancelNfcScan: () -> Unit = {}
 ) {
     val accent = LocalAccent.current
     val view = LocalView.current
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -378,22 +398,8 @@ fun Habits(
         if (it != 0) reordering = false
     }
 
-    val grouped = habits.filter { it.ruleGroupId != null }
     if (!reordering) {
-        Panel {
-            Text("Daily group", fontWeight = FontWeight.Bold)
-            if (grouped.size < 2) {
-                Text(
-                    if (grouped.isEmpty()) "Pair two habits to earn a shared 15m pass."
-                    else "Add one more habit to activate your group.",
-                    color = SecondaryText
-                )
-                Text("Choose “Count toward daily group” when adding a habit.", color = Muted, fontSize = 13.sp)
-            } else {
-                Text("Complete any 2 of ${grouped.size} goals to bank one 15m pass.", color = SecondaryText)
-                Badge("${grouped.count { it.isCompletedToday }} completed", accent)
-            }
-        }
+        GroupsSection(repo = repo, groups = groups, habits = habits, today = today)
     }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
@@ -539,7 +545,14 @@ fun Habits(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Badge(if (h.ruleGroupId == null) "+${h.rewardMinutes}m Pass" else "Daily group", accent)
+                        val grp = remember(groups, h.ruleGroupId) { h.ruleGroupId?.let { id -> groups.find { it.id == id } } }
+                        Badge(
+                            if (grp != null) grp.name else "+${h.rewardMinutes}m Pass",
+                            if (grp != null) habitColor(grp.colorIndex) else accent
+                        )
+                        if (h.nfcTagId.isNotEmpty()) {
+                            Badge("NFC", SecondaryText)
+                        }
                         if (h.daysMask != ALL_DAYS_MASK) {
                             Badge(formatDays(h.daysMask), SecondaryText)
                         }
@@ -579,8 +592,10 @@ fun Habits(
             confirmButton = {
                 TextButton({
                     scope.launch {
-                        repo.dao.remove(h.id)
+                        reminders.filter { it.habitId == h.id }.forEach { ReminderScheduler.cancelReminder(ctx, it.id) }
+                        repo.dao.deleteHabitAndReminders(h.id)
                         repo.syncWidgets()
+                        repo.syncReminders()
                     }
                     remove = null
                 }) { Text("Remove", color = Coral) }
@@ -590,7 +605,7 @@ fun Habits(
     }
 
     if (sheet) ModalBottomSheet(
-        { sheet = false },
+        { onCancelNfcScan(); sheet = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = CardBlack
     ) {
@@ -600,7 +615,8 @@ fun Habits(
         var target by remember { mutableIntStateOf(original?.targetValue ?: 1) }
         var reward by remember { mutableIntStateOf(listOf(10, 15, 30).indexOf(original?.rewardMinutes ?: 15).coerceAtLeast(0)) }
         var pkg by remember { mutableStateOf(targets.find { it.pkg == original?.targetPackageName }) }
-        var group by remember { mutableStateOf(original?.ruleGroupId != null) }
+        var selectedGroupId by remember { mutableStateOf(original?.ruleGroupId) }
+        var nfcTagId by remember { mutableStateOf(original?.nfcTagId.orEmpty()) }
         var iconKey by remember { mutableStateOf(original?.iconKey ?: "check") }
         var colorIndex by remember { mutableIntStateOf(original?.colorIndex ?: 0) }
         var daysMask by remember { mutableIntStateOf(original?.daysMask ?: ALL_DAYS_MASK) }
@@ -730,30 +746,147 @@ fun Habits(
                         Text("  $target " + (if (source < 2) "min" else if (target == 1) "time" else "times") + "  ", style = Counter)
                         OutlinedButton({ target = (target + 1).coerceAtMost(240) }, border = HairlineStrong) { Text("+") }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(group, { group = it })
-                        Text("Count toward daily group")
+                    Text("Reward group", color = Muted, fontSize = 12.sp)
+                    if (groups.isEmpty()) {
+                        Text("Standalone habit (create groups via ＋ Group on the Habits tab).", color = Muted, fontSize = 12.sp)
+                    } else {
+                        val groupLabels = listOf("Standalone") + groups.map { it.name }
+                        val selIdx = selectedGroupId?.let { gid -> groups.indexOfFirst { it.id == gid } + 1 }?.takeIf { it > 0 } ?: 0
+                        Choices(groupLabels, selIdx, chosenColor) { idx ->
+                            selectedGroupId = if (idx == 0) null else groups[idx - 1].id
+                        }
                     }
-                    if (!group) Choices(listOf("10m pass", "15m pass", "30m pass"), reward, chosenColor) { reward = it }
+                    if (selectedGroupId == null) Choices(listOf("10m pass", "15m pass", "30m pass"), reward, chosenColor) { reward = it }
+                }
+
+                // Optional NFC tag linking for manual / health / dev check-ins
+                if (source >= 2) {
+                    Panel(color = CardElevated) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("NFC tag check-in", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Badge(
+                                when (nfcState) {
+                                    NfcAvailability.ENABLED -> "Ready"
+                                    NfcAvailability.DISABLED -> "NFC off"
+                                    NfcAvailability.NOT_SUPPORTED -> "No hardware"
+                                },
+                                when (nfcState) {
+                                    NfcAvailability.ENABLED -> chosenColor
+                                    NfcAvailability.DISABLED -> Amber
+                                    NfcAvailability.NOT_SUPPORTED -> Muted
+                                }
+                            )
+                        }
+                        if (nfcTagId.isNotEmpty()) {
+                            Text("Linked tag: ${shortTagLabel(nfcTagId)} (hashed UID only)", color = SecondaryText, fontSize = 12.sp)
+                        } else {
+                            Text(
+                                if (nfcState == NfcAvailability.NOT_SUPPORTED) "This device has no NFC hardware. Manual check-in works normally."
+                                else "Optional: link a blank NFC tag to check in on tap. Manual check-in always stays available.",
+                                color = Muted, fontSize = 12.sp
+                            )
+                        }
+                        if (scanningTagActive) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Badge("Tap an NFC tag now…", chosenColor)
+                                TextButton(onCancelNfcScan) { Text("Cancel", color = SecondaryText) }
+                            }
+                        } else if (nfcState == NfcAvailability.ENABLED) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton({
+                                    onRequestNfcScan { hashed ->
+                                        nfcTagId = hashed
+                                        view.pulse(Feedback.Confirm)
+                                    }
+                                }, border = HairlineStrong) {
+                                    Text(if (nfcTagId.isEmpty()) "Register tag" else "Replace tag", color = chosenColor)
+                                }
+                                if (nfcTagId.isNotEmpty()) {
+                                    TextButton({ nfcTagId = "" }) { Text("Remove tag", color = Coral) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Local habit reminders (WorkManager — zero exact-alarm permissions)
+                if (original != null) {
+                    val habitReminders = remember(reminders, original.id) { reminders.filter { it.habitId == original.id } }
+                    Panel(color = CardElevated) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Reminders", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            TextButton({
+                                TimePickerDialog(ctx, { _, hour, minute ->
+                                    val minOfDay = hour * 60 + minute
+                                    scope.launch {
+                                        repo.dao.saveReminder(
+                                            HabitReminder(habitId = original.id, minuteOfDay = minOfDay, daysMask = daysMask, enabled = 1)
+                                        )
+                                        repo.syncReminders()
+                                    }
+                                }, 9, 0, true).show()
+                            }) { Text("＋ Time", color = chosenColor, fontSize = 13.sp) }
+                        }
+                        if (habitReminders.isEmpty()) {
+                            Text("No reminders set. Battery-friendly local notifications respect quiet hours and skip completed habits.", color = Muted, fontSize = 12.sp)
+                        } else {
+                            habitReminders.forEach { rem ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(formatMinuteClock(rem.minuteOfDay), style = Counter, fontSize = 15.sp, color = if (rem.enabled == 1) Primary else Muted)
+                                        Text(
+                                            formatDays(rem.daysMask) + if (rem.skippedDateKey == today.toString()) " · Skipped today" else "",
+                                            color = Muted, fontSize = 11.sp
+                                        )
+                                    }
+                                    TextButton({
+                                        scope.launch {
+                                            repo.dao.skipReminder(rem.id, today.toString())
+                                            repo.syncReminders()
+                                        }
+                                    }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Skip", color = SecondaryText, fontSize = 11.sp) }
+                                    Switch(rem.enabled == 1, { on ->
+                                        scope.launch {
+                                            repo.dao.saveReminder(rem.copy(enabled = if (on) 1 else 0))
+                                            repo.syncReminders()
+                                        }
+                                    })
+                                    TextButton({
+                                        scope.launch {
+                                            ReminderScheduler.cancelReminder(ctx, rem.id)
+                                            repo.dao.removeReminder(rem.id)
+                                            repo.syncReminders()
+                                        }
+                                    }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("✕", color = Coral, fontSize = 13.sp) }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text("Save this habit first to add optional daily reminders.", color = Muted, fontSize = 11.sp)
                 }
 
                 Button(
                     {
+                        onCancelNfcScan()
+                        val grpReward = selectedGroupId?.let { gid -> groups.find { it.id == gid }?.rewardMinutes } ?: 15
                         val h = Habit(
                             title = title.trim(),
                             category = Category.entries[source],
                             targetValue = target,
                             targetPackageName = if (source == 1) pkg?.pkg else null,
-                            rewardMinutes = if (group) 15 else listOf(10, 15, 30)[reward],
-                            ruleGroupId = if (group) 1L else null,
+                            rewardMinutes = if (selectedGroupId != null) grpReward else listOf(10, 15, 30)[reward],
+                            ruleGroupId = selectedGroupId,
                             iconKey = iconKey,
                             colorIndex = colorIndex,
-                            daysMask = daysMask
+                            daysMask = daysMask,
+                            nfcTagId = nfcTagId
                         )
                         scope.launch {
                             if (original == null) repo.dao.create(h)
                             else repo.dao.edit(original.id, h)
                             repo.syncWidgets()
+                            repo.syncReminders()
                         }
                         sheet = false
                     },
@@ -761,7 +894,10 @@ fun Habits(
                     enabled = title.isNotBlank() && daysMask != 0 && (source != 1 || pkg != null || original != null),
                     colors = ButtonDefaults.buttonColors(containerColor = chosenColor, contentColor = Color.Black)
                 ) { Text("Save habit", fontWeight = FontWeight.Bold) }
-                TextButton({ if (original != null) sheet = false else { source = -1; pkg = null; title = "" } }) {
+                TextButton({
+                    onCancelNfcScan()
+                    if (original != null) sheet = false else { source = -1; pkg = null; title = "" }
+                }) {
                     Text(if (original == null) "Back" else "Cancel", color = SecondaryText)
                 }
             }

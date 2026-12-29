@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.0-beta.7](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.7)
+
+Android version code 7.
+
+- Add portable password-protected **Backup & Restore** (`.latchgate` format via Android Storage Access Framework, PBKDF2-HMAC-SHA256 210k iterations + AES-256-GCM with authenticated header AAD, optional impulse inclusion, restore preview with record counts, explicit confirmation, and transactional database rollback; never exports Keystore, DB, or signing keys).
+- Add **Privacy & Data** dashboard showing encrypted DB size, table counts, encryption/network/permission/NFC status, last backup time, configurable retention (`7/30/90/180 days`, `Keep forever`), and selective clearing (impulses, focus history, usage analytics, individual habit history) preserving pass balances and reward deduplication.
+- Add optional foreground **NFC habit check-ins** (hardware/enabled detection, `FLAG_READER_SKIP_NDEF_CHECK`, hashed hardware UID only, register/replace/remove tags, 3s scan debounce, haptics, daily reward dedup, zero tag writes, manual fallback always kept).
+- Upgrade single daily group to **Multiple Habit Reward Groups** with custom names, icons, colors, `Any X of Y` or `Complete all` rules, configurable pass durations (`10/15/20/30/45m`), weekday schedules, progress cards, editing/deletion, and automatic legacy Group 1 preservation.
+- Add optional **Smart Local Habit Reminders** powered by battery-friendly `WorkManager` (zero exact-alarm permissions) with multiple times per habit, weekday scheduling, snooze (`30m` action), skip today, automatic suppression of completed habits, overnight quiet hours, and notification channel shortcut.
+- Add 4 new OLED home screen widgets (preserving Daily Progress and Today's Habits): **Focus Timer (4×1)**, **Shield Status (2×1)**, **Habit Calendar (4×2)**, and **Pass Wallet (2×2)** — plus **Widget Privacy Mode** and 600ms tap deduplication.
+- Add **Weekly Productivity Report** with measured focus/Pomodoro cycles, habit rate, screen-time comparisons, most distracting apps, most productive day, longest focus, gate bailouts, passes earned/spent, factual observations gated on real data, and explicit on-device shareable PNG export via non-exported `FileProvider` (with optional hide-app-names toggle).
+- Organize settings into a unified 10-section **Settings Hub** (`General`, `Appearance`, `Habits`, `Focus`, `Shields`, `Notifications`, `Widgets`, `Privacy & Data`, `Backup & Restore`, `About LatchGate`).
+- Add Room `v3 → v4` migration (preserving `v1 → v2 → v3 → v4`, `v2 → v3 → v4`, and `v3 → v4`), plus reliability audit fixes (adaptive idle UI clock cadence, DST-safe `dayKey` tracking, periodic Monitor app-list refresh, overlay lifecycle owner cleanup, duplicate `safe` entry removed, accurate Pomodoro cycle counting in Weekly Report).
+
 ## [1.0.0-beta.6](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.6)
 
 Android version code 6.

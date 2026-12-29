@@ -80,23 +80,22 @@ private fun ToggleLine(label: String, on: Boolean, change: (Boolean) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Controls(repo: Repository, p: Preferences, targets: List<Target>) {
+fun Controls(repo: Repository, p: Preferences, targets: List<Target>, onOpenSettings: () -> Unit = {}) {
     val context = LocalContext.current
     val accent = LocalAccent.current
     val scope = rememberCoroutineScope()
     var page by rememberSaveable { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Routine?>(null) }
     val routines = remember(p.extra) { p.routines() }
-    fun set(key: String, v: Any) {
+    fun save(r: Routine) {
         scope.launch {
-            repo.update { it.set(key, v) }
-            if (key == "accent") repo.syncWidgets()
+            repo.update { it.saveRoutine(r) }
+            repo.syncWidgets()
         }
     }
-    fun save(r: Routine) { scope.launch { repo.update { it.saveRoutine(r) } } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton({ page = 1 }, Modifier.weight(1f), border = HairlineStrong) { Text("Schedules", color = accent) }
-        OutlinedButton({ page = 2 }, Modifier.weight(1f), border = HairlineStrong) { Text("Settings", color = accent) }
+        OutlinedButton(onOpenSettings, Modifier.weight(1f), border = HairlineStrong) { Text("Settings", color = accent) }
     }
     if (page == 0) return
     ModalBottomSheet(
@@ -167,51 +166,6 @@ fun Controls(repo: Repository, p: Preferences, targets: List<Target>) {
                         Text(formatDays(r.days), color = Muted)
                         Badge(if (r.packages.isEmpty()) "Choose apps" else "Edit · ${r.packages.size} apps", accent) { editing = r }
                     }
-                }
-            } else {
-                var usage by remember { mutableStateOf(false) }
-                var overlay by remember { mutableStateOf(false) }
-                var notify by remember { mutableStateOf(false) }
-                val connected by Signals.access.collectAsState()
-                val running by Signals.running.collectAsState()
-                LifecycleResumeEffect(Unit) {
-                    usage = context.usageAllowed()
-                    overlay = Settings.canDrawOverlays(context)
-                    notify = context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
-                    onPauseOrDispose {}
-                }
-                fun open(action: String) {
-                    runCatching { context.startActivity(Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
-                }
-                Panel {
-                    Text("Permission health", fontWeight = FontWeight.Bold)
-                    listOf(
-                        "Usage access" to usage,
-                        "Display over apps" to overlay,
-                        "Optional auto-exit service" to connected,
-                        "Notifications" to notify,
-                        "Monitoring" to running
-                    ).forEach { (key, ok) ->
-                        Row { Text(key, Modifier.weight(1f)); Text(if (ok) "On" else "Off", color = if (ok) accent else Amber) }
-                    }
-                    Text("Change usage and display access through Today → Replay intro & permissions.", color = Muted, fontSize = 13.sp)
-                    TextButton({ open(Settings.ACTION_APP_NOTIFICATION_SETTINGS) }) { Text("Notification preferences", color = accent) }
-                }
-                Panel {
-                    Text("Sessions", fontWeight = FontWeight.Bold)
-                    ToggleLine("Floating countdown", p.on("pill")) { set("pill", it) }
-                    ToggleLine("Vibrate at 30 seconds", p.on("buzz")) { set("buzz", it) }
-                    ToggleLine("Ask why before entry", p.on("intent")) { set("intent", it) }
-                    Text("Choose a reason on gated apps. Only daily totals are kept for seven days.", color = Muted, fontSize = 13.sp)
-                }
-                Panel {
-                    Text("Button accent")
-                    Choices(listOf("Mint", "Sky", "Violet"), p.number("accent").toInt(), accent) { set("accent", it) }
-                    Text("Haptic feedback")
-                    Choices(listOf("Standard", "Light", "Off"), p.number("haptics").toInt(), accent) { set("haptics", it) }
-                    ToggleLine("Reduced motion", p.on("reduced")) { set("reduced", it) }
-                    Text("If monitoring stops in the background, review LatchGate’s battery settings. Keep default optimization unless needed.", color = SecondaryText)
-                    TextButton({ open(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }) { Text("Battery settings", color = accent) }
                 }
             }
         }

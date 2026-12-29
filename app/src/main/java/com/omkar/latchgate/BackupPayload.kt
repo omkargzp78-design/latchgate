@@ -1,0 +1,230 @@
+package com.omkar.latchgate
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+private val portablePrefKeys = setOf(
+    "accent", "haptics", "reduced", "tone", "custom", "smart",
+    "pill", "buzz", "intent", "adaptive", "realityTone", "realityCustom",
+    "customCategories", "autoShieldFocus", "quietHours", "remindersEnabled",
+    "retentionDays", "widgetPrivacy", "quickMinutes",
+    "pomoFocus", "pomoShort", "pomoLong", "pomoCycles"
+)
+
+data class BackupSnapshot(
+    val formatVersion: Int,
+    val appVersion: String,
+    val createdAt: Long,
+    val includesImpulses: Boolean,
+    val habits: List<Habit>,
+    val groups: List<RewardGroup>,
+    val reminders: List<HabitReminder>,
+    val completions: List<HabitCompletion>,
+    val focusSessions: List<FocusSession>,
+    val ledger: List<Entry>,
+    val rules: List<Rule>,
+    val impulses: List<Impulse>,
+    val portableExtra: JSONObject,
+    val paused: Boolean
+)
+
+suspend fun buildBackupJson(repo: Repository, prefs: Preferences, appVersion: String, includeImpulses: Boolean): String {
+    val dao = repo.dao
+    val habits = dao.allHabits()
+    val groups = dao.allRewardGroups()
+    val reminders = dao.allReminders()
+    val completions = dao.allCompletions()
+    val sessions = dao.allFocusSessions()
+    val ledger = dao.allLedger()
+    val rules = dao.allRules()
+    val impulses = if (includeImpulses) dao.allImpulses() else emptyList()
+
+    val sourceExtra = runCatching { JSONObject(prefs.extra) }.getOrDefault(JSONObject())
+    val safeExtra = JSONObject()
+    sourceExtra.keys().forEach { key ->
+        if (key in portablePrefKeys || key.startsWith("routine/")) {
+            safeExtra.put(key, sourceExtra.get(key))
+        }
+    }
+
+    val root = JSONObject()
+        .put("formatVersion", BACKUP_FORMAT_VERSION.toInt())
+        .put("appVersion", appVersion)
+        .put("createdAt", System.currentTimeMillis())
+        .put("includesImpulses", includeImpulses)
+        .put("paused", prefs.paused)
+        .put("preferences", safeExtra)
+        .put("groups", JSONArray().apply {
+            groups.forEach { g ->
+                put(JSONObject().put("id", g.id).put("name", g.name).put("iconKey", g.iconKey)
+                    .put("colorIndex", g.colorIndex).put("requiredCount", g.requiredCount)
+                    .put("requireAll", g.requireAll).put("rewardMinutes", g.rewardMinutes).put("daysMask", g.daysMask))
+            }
+        })
+        .put("habits", JSONArray().apply {
+            habits.forEach { h ->
+                put(JSONObject().put("id", h.id).put("title", h.title).put("category", h.category.name)
+                    .put("targetValue", h.targetValue).put("currentValue", h.currentValue)
+                    .put("targetPackageName", h.targetPackageName ?: JSONObject.NULL)
+                    .put("rewardMinutes", h.rewardMinutes)
+                    .put("ruleGroupId", h.ruleGroupId ?: JSONObject.NULL)
+                    .put("isCompletedToday", h.isCompletedToday).put("lastSyncedAt", h.lastSyncedAt)
+                    .put("iconKey", h.iconKey).put("colorIndex", h.colorIndex)
+                    .put("sortOrder", h.sortOrder).put("daysMask", h.daysMask).put("nfcTagId", h.nfcTagId))
+            }
+        })
+        .put("reminders", JSONArray().apply {
+            reminders.forEach { r ->
+                put(JSONObject().put("id", r.id).put("habitId", r.habitId).put("minuteOfDay", r.minuteOfDay)
+                    .put("daysMask", r.daysMask).put("enabled", r.enabled)
+                    .put("skippedDateKey", r.skippedDateKey).put("snoozedUntil", r.snoozedUntil))
+            }
+        })
+        .put("completions", JSONArray().apply {
+            completions.forEach { c ->
+                put(JSONObject().put("habitId", c.habitId).put("dateKey", c.dateKey).put("completedAt", c.completedAt))
+            }
+        })
+        .put("focusSessions", JSONArray().apply {
+            sessions.forEach { f ->
+                put(JSONObject().put("id", f.id).put("sessionKey", f.sessionKey).put("label", f.label)
+                    .put("mode", f.mode).put("plannedMinutes", f.plannedMinutes)
+                    .put("completedMinutes", f.completedMinutes).put("cyclesCompleted", f.cyclesCompleted)
+                    .put("totalCycles", f.totalCycles).put("rewardMinutes", f.rewardMinutes)
+                    .put("startedAt", f.startedAt).put("endedAt", f.endedAt)
+                    .put("dateKey", f.dateKey).put("completed", f.completed))
+            }
+        })
+        .put("ledger", JSONArray().apply {
+            ledger.forEach { e ->
+                put(JSONObject().put("id", e.id).put("deltaPasses", e.deltaPasses)
+                    .put("durationMinutes", e.durationMinutes).put("reason", e.reason).put("timestamp", e.timestamp))
+            }
+        })
+        .put("rules", JSONArray().apply {
+            rules.forEach { r ->
+                put(JSONObject().put("packageName", r.packageName).put("appName", r.appName)
+                    .put("frictionTier", r.frictionTier.name).put("isSocialTracked", r.isSocialTracked)
+                    .put("category", r.category).put("hasTierOverride", r.hasTierOverride)
+                    .put("customAdaptive", r.customAdaptive))
+            }
+        })
+        .put("impulses", JSONArray().apply {
+            impulses.forEach { i ->
+                put(JSONObject().put("id", i.id).put("type", i.type.name)
+                    .put("packageName", i.packageName ?: JSONObject.NULL).put("timestamp", i.timestamp))
+            }
+        })
+    return root.toString()
+}
+
+fun parseBackupJson(jsonText: String): BackupSnapshot {
+    val root = JSONObject(jsonText)
+    val formatVersion = root.getInt("formatVersion")
+    require(formatVersion in 1..BACKUP_FORMAT_VERSION.toInt()) { "Unsupported backup version" }
+
+    val groupsArr = root.optJSONArray("groups") ?: JSONArray()
+    val groups = (0 until groupsArr.length()).map { idx ->
+        val o = groupsArr.getJSONObject(idx)
+        RewardGroup(
+            id = o.getLong("id"), name = o.getString("name"),
+            iconKey = o.optString("iconKey", "check"), colorIndex = o.optInt("colorIndex", 0),
+            requiredCount = o.optInt("requiredCount", 2), requireAll = o.optInt("requireAll", 0),
+            rewardMinutes = o.optInt("rewardMinutes", 15), daysMask = o.optInt("daysMask", 127)
+        )
+    }
+
+    val habitsArr = root.optJSONArray("habits") ?: JSONArray()
+    val habits = (0 until habitsArr.length()).map { idx ->
+        val o = habitsArr.getJSONObject(idx)
+        Habit(
+            id = o.getLong("id"), title = o.getString("title"),
+            category = Category.valueOf(o.getString("category")),
+            targetValue = o.getInt("targetValue"), currentValue = o.optInt("currentValue", 0),
+            targetPackageName = if (o.isNull("targetPackageName")) null else o.optString("targetPackageName"),
+            rewardMinutes = o.optInt("rewardMinutes", 15),
+            ruleGroupId = if (o.isNull("ruleGroupId")) null else o.optLong("ruleGroupId"),
+            isCompletedToday = o.optBoolean("isCompletedToday", false),
+            lastSyncedAt = o.optLong("lastSyncedAt", 0L),
+            iconKey = o.optString("iconKey", "check"), colorIndex = o.optInt("colorIndex", 0),
+            sortOrder = o.optInt("sortOrder", idx), daysMask = o.optInt("daysMask", 127),
+            nfcTagId = o.optString("nfcTagId", "")
+        )
+    }
+
+    val remArr = root.optJSONArray("reminders") ?: JSONArray()
+    val reminders = (0 until remArr.length()).map { idx ->
+        val o = remArr.getJSONObject(idx)
+        HabitReminder(
+            id = o.getLong("id"), habitId = o.getLong("habitId"),
+            minuteOfDay = o.getInt("minuteOfDay"), daysMask = o.optInt("daysMask", 127),
+            enabled = o.optInt("enabled", 1), skippedDateKey = o.optString("skippedDateKey", ""),
+            snoozedUntil = o.optLong("snoozedUntil", 0L)
+        )
+    }
+
+    val compArr = root.optJSONArray("completions") ?: JSONArray()
+    val completions = (0 until compArr.length()).map { idx ->
+        val o = compArr.getJSONObject(idx)
+        HabitCompletion(o.getLong("habitId"), o.getString("dateKey"), o.getLong("completedAt"))
+    }
+
+    val focusArr = root.optJSONArray("focusSessions") ?: JSONArray()
+    val focusSessions = (0 until focusArr.length()).map { idx ->
+        val o = focusArr.getJSONObject(idx)
+        FocusSession(
+            id = o.getLong("id"), sessionKey = o.getString("sessionKey"),
+            label = o.getString("label"), mode = o.getString("mode"),
+            plannedMinutes = o.getInt("plannedMinutes"), completedMinutes = o.getInt("completedMinutes"),
+            cyclesCompleted = o.optInt("cyclesCompleted", 1), totalCycles = o.optInt("totalCycles", 1),
+            rewardMinutes = o.optInt("rewardMinutes", 0), startedAt = o.getLong("startedAt"),
+            endedAt = o.getLong("endedAt"), dateKey = o.getString("dateKey"),
+            completed = o.optBoolean("completed", true)
+        )
+    }
+
+    val ledgerArr = root.optJSONArray("ledger") ?: JSONArray()
+    val ledger = (0 until ledgerArr.length()).map { idx ->
+        val o = ledgerArr.getJSONObject(idx)
+        Entry(
+            id = o.getLong("id"), deltaPasses = o.getInt("deltaPasses"),
+            durationMinutes = o.getInt("durationMinutes"), reason = o.getString("reason"),
+            timestamp = o.getLong("timestamp")
+        )
+    }
+
+    val rulesArr = root.optJSONArray("rules") ?: JSONArray()
+    val rules = (0 until rulesArr.length()).map { idx ->
+        val o = rulesArr.getJSONObject(idx)
+        Rule(
+            packageName = o.getString("packageName"), appName = o.getString("appName"),
+            frictionTier = Tier.valueOf(o.getString("frictionTier")),
+            isSocialTracked = o.optBoolean("isSocialTracked", false),
+            activePassExpiresAt = 0L, wallExpiry = 0L, bootCount = -1,
+            category = o.optString("category", "NONE"),
+            hasTierOverride = o.optBoolean("hasTierOverride", false),
+            customAdaptive = o.optString("customAdaptive", "")
+        )
+    }
+
+    val impArr = root.optJSONArray("impulses") ?: JSONArray()
+    val impulses = (0 until impArr.length()).map { idx ->
+        val o = impArr.getJSONObject(idx)
+        Impulse(
+            id = o.getLong("id"), type = EventType.valueOf(o.getString("type")),
+            packageName = if (o.isNull("packageName")) null else o.optString("packageName"),
+            timestamp = o.getLong("timestamp")
+        )
+    }
+
+    return BackupSnapshot(
+        formatVersion = formatVersion,
+        appVersion = root.optString("appVersion", "unknown"),
+        createdAt = root.optLong("createdAt", 0L),
+        includesImpulses = root.optBoolean("includesImpulses", false),
+        habits = habits, groups = groups, reminders = reminders, completions = completions,
+        focusSessions = focusSessions, ledger = ledger, rules = rules, impulses = impulses,
+        portableExtra = root.optJSONObject("preferences") ?: JSONObject(),
+        paused = root.optBoolean("paused", false)
+    )
+}

@@ -1,0 +1,54 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_shield_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/widget_bg"
+    android:paddingLeft="12dp"
+    android:paddingRight="10dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_shield_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Shields"
+            android:textColor="#FFF5F5F7"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end"/>
+
+        <TextView
+            android:id="@+id/widget_shield_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="No active schedule"
+            android:textColor="#FF9999A4"
+            android:textSize="10sp"
+            android:singleLine="true"
+            android:ellipsize="end"/>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_shield_toggle"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:minWidth="52dp"
+        android:gravity="center"
+        android:paddingLeft="8dp"
+        android:paddingRight="8dp"
+        android:background="@drawable/widget_row_bg"
+        android:text="Pause"
+        android:textColor="#FF22C55E"
+        android:textSize="11sp"
+        android:textStyle="bold"/>
+</LinearLayout>

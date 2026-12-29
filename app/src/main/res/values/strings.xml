@@ -4,6 +4,14 @@
     <string name="widget_progress_desc">Daily habit ring, streak, pass balance and active focus status.</string>
     <string name="widget_checklist_label">LatchGate Today’s Habits</string>
     <string name="widget_checklist_desc">Interactive checklist of habits scheduled for today.</string>
+    <string name="widget_focus_label">LatchGate Focus Timer</string>
+    <string name="widget_focus_desc">Compact focus countdown with cycle indicator and start/pause controls.</string>
+    <string name="widget_shield_label">LatchGate Shield Status</string>
+    <string name="widget_shield_desc">Monitoring status, active schedule and quick Master Pause toggle.</string>
+    <string name="widget_calendar_label">LatchGate Habit Calendar</string>
+    <string name="widget_calendar_desc">10-week habit heatmap, weekly consistency and current streak.</string>
+    <string name="widget_wallet_label">LatchGate Pass Wallet</string>
+    <string name="widget_wallet_desc">Available passes, remaining minutes and active unlocked session.</string>
     <string name="tile_focus_label">Start focus</string>
     <string name="tile_shields_label">LatchGate shields</string>
 </resources>

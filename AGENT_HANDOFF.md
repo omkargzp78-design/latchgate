@@ -1,37 +1,55 @@
 # LatchGate beta handoff
 
-## Build on this laptop
+## Current Baseline
 
-PowerShell from D:\Projects\LatchGate
+- **Target release:** `v1.0.0-beta.7` (`versionCode = 7`, Room schema `v4`)
+- **Published prior release:** `v1.0.0-beta.6` (`versionCode = 6`, Room schema `v3`)
+- **Signing cert SHA-256 fingerprint:** `c31fdda30a6d1af07d16c7ae25327a95ad66ccaee4815100dc2cda9fb756b6b7`
+- **Database migrations:** `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4` (all non-destructive; schemas `1.json`–`4.json` committed under `app/schemas/com.omkar.latchgate.GateDatabase/`)
+- **Exported components:** `MainActivity`, system-bound `DoomscrollAccessibilityService` (`BIND_ACCESSIBILITY_SERVICE`), `FocusTileService` & `ShieldsTileService` (`BIND_QUICK_SETTINGS_TILE`), and 6 widget providers (`ProgressWidget`, `ChecklistWidget`, `FocusTimerWidget`, `ShieldStatusWidget`, `HabitCalendarWidget`, `PassWalletWidget`).
+- **Strictly non-exported helpers:** `Monitor`, `WidgetActionReceiver`, `FocusActionReceiver`, `ReminderActionReceiver`, and `androidx.core.content.FileProvider` (`${applicationId}.reports`).
+
+## Build & Verify (CI-First on 4 GB Laptop)
+
+On the Intel Pentium 4417U / 4 GB RAM laptop, run heavy Gradle builds and emulator smoke tests on **GitHub Actions** (`.github/workflows/release.yml` via `workflow_dispatch`), never a local emulator or concurrent Gradle builds:
 
 ```powershell
-$env:JAVA_HOME='D:\Dev\jdk17\jdk-17.0.21.1+2'
-$env:ANDROID_HOME='D:\Dev\android-sdk'
-$env:GRADLE_USER_HOME='D:\Dev\.gradle'
-.\gradlew.bat :app:assembleRelease "-Djava.net.preferIPv4Stack=true" "-Dorg.gradle.jvmargs=-Xmx1024m -XX:NewRatio=5 -XX:MaxMetaspaceSize=416m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Dfile.encoding=UTF-8"
-if ($LASTEXITCODE) { throw 'Build failed' }
-.\tools\Check-Manifest.ps1 release
+# Fast local checks (zero Gradle memory footprint)
 node tools/test-storage.mjs
+```
+
+CI runs `:app:assembleRelease`, `./tools/Check-Manifest.ps1 release`, `node tools/test-storage.mjs`, `SearchTest.java`, `Beta4Test.java`, `Beta5Test.java`, `Beta6Test.java`, `Beta7Test.java`, and blank Android 15 emulator smoke tests (`python3 tools/screenshots.py`) using an ephemeral throwaway keystore deleted immediately after signing on the runner.
+
+## Local Signing
+
+Windows stores the PKCS12 keystore and DPAPI-protected password under `%LOCALAPPDATA%\LatchGateSigning`. Never inspect, copy, or commit signing files or secrets.
+
+1. Download the `unsigned-release` artifact from the passing CI run matching the exact target commit SHA to `app/build/outputs/apk/release/app-release-unsigned.apk`.
+2. Sign and verify locally:
+
+```powershell
+. D:\Dev\env.ps1
 .\tools\Sign-Local.ps1
 ```
 
-Node 24+ runs the SQLite smoke checks. The release build uses a larger heap than the debug default. Run one build at a time. Avoid running an emulator alongside Gradle on 4 GB of RAM.
+3. Verify `zipalign -c 4`, `aapt2 dump badging` (`com.omkar.latchgate`, `versionCode`, `versionName`), `aapt2 dump permissions` (zero `INTERNET`/`ACCESS_NETWORK_STATE`), and `apksigner verify --print-certs` (must match SHA-256 fingerprint above).
+4. Follow [AGENTS.md](AGENTS.md) to publish via `gh release create`, verify both assets byte-for-byte against local files, fetch tags, and run `.github/workflows/screenshots.yml` against the published tag.
 
-## Signing
+## Physical Device Checklist (Pending)
 
-Windows stores the PKCS12 and DPAPI-protected password under `%LOCALAPPDATA%\LatchGateSigning`. Protect the original certificate and arrange a secure backup of the keystore and its password before changing Windows accounts. DPAPI binds the password file to this account. Never commit signing files. The signing tool derives filenames from Gradle and writes a SHA-256 checksum. See [release procedure](AGENTS.md).
+- Install over a previous signed beta using the same release signing key; verify Room `v3 → v4` SQLCipher upgrade preserves habits, completions, pass ledger, rules, groups, and settings.
+- Export and restore a password-protected `.latchgate` backup across a fresh install; verify wrong password rejection, preview counts, optional impulse inclusion, and rollback safety.
+- Test optional NFC tag linking and check-in on NFC-capable hardware (read-only UID hash, debounce, daily dedup, manual fallback).
+- Test multiple reward groups (`Any X of Y` and `Complete all`) and verify no duplicate reward after restart or midnight rollover.
+- Test `WorkManager` habit reminders with snooze/skip/done actions, overnight quiet hours, reboot, and timezone changes.
+- Pin and resize all 6 widgets; toggle **Widget Privacy Mode** and verify sensitive text is hidden.
+- Test Weekly Report PNG share via Android's share sheet (both with and without app names hidden).
+- Verify Quick Settings tiles, short-form auto-exit view IDs, Master Pause, Monitor foreground stability, CMF Phone 1 120Hz OLED scrolling, TalkBack labels, landscape mode, and large font scaling.
 
-The workflow builds an unsigned artifact on manual requests. Tag builds use GitHub Actions secrets LATCH_KEYSTORE_BASE64 and LATCH_PASSWORD for alias latchgate, then create a pre-release. No signing material has been uploaded. Avoid triggering a tag build until the repo owner configures secrets. Do not upload personal data or device screenshots without review.
+## Known Limits
 
-## Physical device checklist
-
-- Test first launch, permission refusal, rotation, replay, reboot and encrypted database reopening. Verify upgrades with the same signing key.
-- Complete two grouped goals. Confirm one reward, no duplicate after restart and reset at midnight. Compare Good App minutes with system usage.
-- Test a harmless app in all four tiers, keyboard appearance, typos, paste, bailout, expiry and session renewal. Check Home, default phone, settings, system UI, installer, screen lock and emergency access remain available.
-- Toggle Pause and stop monitoring. Check notification permissions and Android background restrictions. Verify the watchdog with rapid service restarts.
-- Verify current short-form view IDs on each target version. Test regular video and chat views for false positives. Check social defaults, excluded apps and chart totals.
-- Refresh the gallery from the published APK. The Beta 4 gallery uses Android 15 emulator screenshots from a clean profile with a sample Reading goal. The original design mockups remain in the parent folder.
-
-## Limits
-
-Beta 4 passed the emulator workflow. Physical-device regression and live accessibility checks remain pending. Usage history is device-dependent. Background work can be delayed. App inventory refreshes on return to the UI. The monitor snapshots eligible apps at service start, so restart monitoring after installing a new app. Health and Dev / NFC are manual. There is one daily group. Verify the accessibility disclosure and foreground-service declarations against distribution requirements before store submission.
+- Physical-device validation has not yet been performed; automated checks run on blank Android 15 cloud emulators with fictional data.
+- `WorkManager` habit reminders avoid exact-alarm permissions and may be deferred slightly by OEM Doze policies.
+- Android `UsageStatsManager` history is device-dependent and labeled as estimates.
+- `Monitor` refreshes the eligible app inventory periodically on `ACTION_SCREEN_ON` (every 5 minutes); newly installed apps may take up to a few minutes to appear without restarting monitoring.
+- Verify accessibility and foreground-service declarations before any public store submission.

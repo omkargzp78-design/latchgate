@@ -102,6 +102,7 @@ fun Shields(
     rules: List<Rule>,
     events: List<Impulse>,
     now: Long,
+    onOpenSettings: () -> Unit = {},
     preview: (Challenge) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -243,7 +244,7 @@ fun Shields(
                 if (!permissions) Text("Enable Usage access and Display over apps in Today → Replay intro & permissions.", color = Amber)
                 if (p.paused) Text("Master Pause is on.", color = Amber)
             }
-            Controls(repo, p, targets)
+            Controls(repo, p, targets, onOpenSettings)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ showCategories = true }, Modifier.weight(1f), border = HairlineStrong) { Text("Categories", color = accent) }
@@ -385,6 +386,7 @@ fun Insights(
     completions: List<HabitCompletion>,
     focusSessions: List<FocusSession>,
     today: LocalDate,
+    onOpenReport: () -> Unit = {},
     edit: () -> Unit
 ) {
     val accent = LocalAccent.current
@@ -422,7 +424,7 @@ fun Insights(
         Choices(listOf("Today", "7-Day Avg"), if (avg) 1 else 0, accent) { avg = it == 1 }
     }
     Spacer(Modifier.height(12.dp))
-    WeeklySummaryCard(focusSummary, habitConsistency7d, winRatePct, peakLabel)
+    WeeklySummaryCard(focusSummary, habitConsistency7d, winRatePct, peakLabel, onOpenReport)
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf("Phone Unlocks", "Short-Form", "Social Taps").forEachIndexed { i, label ->
             val n = count(EventType.entries[i])

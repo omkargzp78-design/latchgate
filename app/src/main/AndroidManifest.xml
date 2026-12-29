@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.NFC"/>
+    <uses-feature android:name="android.hardware.nfc" android:required="false"/>
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent>
@@ -45,8 +47,38 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_checklist_info"/>
         </receiver>
+        <receiver android:name=".FocusTimerWidget" android:exported="true" android:label="@string/widget_focus_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_focus_info"/>
+        </receiver>
+        <receiver android:name=".ShieldStatusWidget" android:exported="true" android:label="@string/widget_shield_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_shield_info"/>
+        </receiver>
+        <receiver android:name=".HabitCalendarWidget" android:exported="true" android:label="@string/widget_calendar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_calendar_info"/>
+        </receiver>
+        <receiver android:name=".PassWalletWidget" android:exported="true" android:label="@string/widget_wallet_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_wallet_info"/>
+        </receiver>
         <receiver android:name=".WidgetActionReceiver" android:exported="false"/>
         <receiver android:name=".FocusActionReceiver" android:exported="false"/>
+        <receiver android:name=".ReminderActionReceiver" android:exported="false"/>
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.reports"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
+        </provider>
         <service android:name=".FocusTileService" android:exported="true"
             android:icon="@drawable/latch" android:label="@string/tile_focus_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">

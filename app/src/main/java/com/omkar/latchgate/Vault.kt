@@ -71,9 +71,27 @@ class Repository private constructor(
         vault.updateData { it.copy(preferences = change(it.preferences)) }
     }
 
+    fun databaseSizeBytes(): Long {
+        val base = app.getDatabasePath("gate.db")
+        return listOf(base, base.resolveSibling("gate.db-wal"), base.resolveSibling("gate.db-shm"))
+            .sumOf { if (it.exists()) it.length() else 0L }
+    }
+
     fun syncWidgets() {
         WidgetUpdater.refresh(app)
         TileSync.refresh(app)
+    }
+
+    suspend fun syncReminders() {
+        ReminderScheduler.rescheduleAll(app, this)
+    }
+
+    suspend fun applyRetention() {
+        val days = preferences.first().number("retentionDays").toInt()
+        val cutoffMs = retentionCutoffMillis(days, System.currentTimeMillis()) ?: return
+        val cutoffDate = retentionCutoffDateKey(days, java.time.LocalDate.now()) ?: return
+        dao.pruneImpulsesBefore(cutoffMs)
+        dao.pruneFocusBefore(cutoffDate)
     }
 
     companion object {
@@ -89,7 +107,7 @@ class Repository private constructor(
             }
             System.loadLibrary("sqlcipher")
             val database = Room.databaseBuilder(app, GateDatabase::class.java, "gate.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .openHelperFactory(SupportOpenHelperFactory(state.key.copyOf()))
                 .build()
             database.openHelper.writableDatabase

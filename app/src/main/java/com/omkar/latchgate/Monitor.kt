@@ -45,13 +45,22 @@ class Monitor : Service() {
     private var overrideTier: Tier? = null
     private val pill by lazy { SessionPill(this) }
     private var allowed = emptyMap<String, Target>()
+    private var lastAllowedRefreshMs = 0L
     private lateinit var repo: Repository
     private val awake = MutableStateFlow(false)
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> { awake.value = false; clear() }
-                Intent.ACTION_SCREEN_ON -> awake.value = true
+                Intent.ACTION_SCREEN_ON -> {
+                    awake.value = true
+                    if (::repo.isInitialized && System.currentTimeMillis() - lastAllowedRefreshMs > 300_000L) {
+                        lastAllowedRefreshMs = System.currentTimeMillis()
+                        scope.launch {
+                            allowed = withContext(Dispatchers.IO) { blockable().associateBy { it.pkg } }
+                        }
+                    }
+                }
                 Intent.ACTION_USER_PRESENT -> {
                     awake.value = true
                     if (::repo.isInitialized && !paused) scope.launch {
@@ -99,6 +108,7 @@ class Monitor : Service() {
             repo = (application as LatchApp).repository.await()
             repo.watch("monitor")
             allowed = withContext(Dispatchers.IO) { blockable().associateBy { it.pkg } }
+            lastAllowedRefreshMs = System.currentTimeMillis()
             cursor = System.currentTimeMillis()
             launch {
                 repo.preferences.collect {
@@ -144,7 +154,7 @@ class Monitor : Service() {
                         cursor = now
                         lock.withLock { inspect(pkg ?: current) }
                     } else { clear(); cursor = System.currentTimeMillis() }
-                    delay(850)
+                    delay(if (expires) 850L else 1200L)
                 }
             }
         }
@@ -233,7 +243,9 @@ class Monitor : Service() {
         val prefs = repo.preferences.first()
         val now = System.currentTimeMillis()
         val todayMs = dayStart()
-        val sameDay = prefs.number("day/$pkg") == todayMs
+        val todayKey = java.time.LocalDate.now().toString()
+        val savedDayKey = prefs.option("dayKey/$pkg")
+        val sameDay = if (savedDayKey.isNotEmpty()) savedDayKey == todayKey else prefs.number("day/$pkg") == todayMs
         val thresholds = AdaptiveThresholds.parse(r.customAdaptive) ?: prefs.adaptiveThresholds()
         val attemptResult = nextAdaptiveAttempt(
             previousEffective = prefs.number("attempt/$pkg").toInt(),
@@ -248,6 +260,7 @@ class Monitor : Service() {
                 .set("rawOpens/$pkg", attemptResult.rawDailyOpens)
                 .set("lastVisit/$pkg", now)
                 .set("day/$pkg", todayMs)
+                .set("dayKey/$pkg", todayKey)
         }
         val todayEvents = dao.events(todayMs).first()
         val pomo = prefs.pomodoro()
@@ -336,6 +349,9 @@ class Monitor : Service() {
         overlay = null
         runCatching { getSystemService(WindowManager::class.java).removeViewImmediate(v) }
         v.disposeComposition()
+        v.setViewTreeLifecycleOwner(null)
+        v.setViewTreeSavedStateRegistryOwner(null)
+        v.setViewTreeViewModelStoreOwner(null)
         owner?.registry?.currentState = Lifecycle.State.DESTROYED
         owner?.viewModelStore?.clear()
         owner = null

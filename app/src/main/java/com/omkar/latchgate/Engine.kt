@@ -39,7 +39,7 @@ fun Context.blockable(): List<Target> {
     val safe = mutableSetOf(
         packageName, "android", "com.android.systemui", "com.android.settings",
         "com.android.phone", "com.android.dialer", "com.google.android.dialer", "com.android.packageinstaller",
-        "com.android.permissioncontroller", "com.google.android.packageinstaller", "com.google.android.permissioncontroller"
+        "com.android.permissioncontroller", "com.google.android.packageinstaller"
     )
     getSystemService(TelecomManager::class.java).defaultDialerPackage?.let { safe.add(it) }
     listOf(

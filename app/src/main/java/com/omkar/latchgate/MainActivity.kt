@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -63,6 +64,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -129,6 +131,54 @@ class GateModel(app: android.app.Application) : AndroidViewModel(app) {
 
 class MainActivity : ComponentActivity() {
     private val deepFocusSignal = MutableStateFlow(0)
+    private val nfcAvailState = MutableStateFlow(NfcAvailability.NOT_SUPPORTED)
+    private val nfcScanningState = MutableStateFlow(false)
+    private var nfcCapture: ((String) -> Unit)? = null
+
+    private fun handleNfcTag(tagHash: String) {
+        val cb = nfcCapture
+        if (cb != null) {
+            nfcCapture = null
+            nfcScanningState.value = false
+            cb(tagHash)
+            return
+        }
+        lifecycleScope.launch {
+            runCatching {
+                val repo = (application as LatchApp).repository.await()
+                val habit = repo.dao.habitByNfcTag(tagHash)
+                if (habit == null) {
+                    Toast.makeText(this@MainActivity, "No habit linked to this NFC tag.", Toast.LENGTH_SHORT).show()
+                } else if (habit.isCompletedToday && habit.lastSyncedAt >= dayStart()) {
+                    Toast.makeText(this@MainActivity, "Already completed today: ${habit.title}", Toast.LENGTH_SHORT).show()
+                } else {
+                    val done = repo.dao.advance(habit.id, null, dayStart())
+                    repo.syncWidgets()
+                    repo.syncReminders()
+                    window.decorView.pulse(if (done) Feedback.Confirm else Feedback.Tick)
+                    Toast.makeText(
+                        this@MainActivity,
+                        if (done) "Checked in: ${habit.title}" else "Progress logged: ${habit.title}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val avail = nfcAvailability(this)
+        nfcAvailState.value = avail
+        if (avail == NfcAvailability.ENABLED) {
+            NfcReaderController.enable(this, ::handleNfcTag)
+        }
+    }
+
+    override fun onPause() {
+        NfcReaderController.disable(this)
+        super.onPause()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -144,7 +194,21 @@ class MainActivity : ComponentActivity() {
             ) {
                 Surface(Modifier.fillMaxSize(), color = Color.Black) {
                     Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
-                        Root(initialTab = startTab, openDeepFocusInitially = openDeep, deepFocusSignal = deepFocusSignal)
+                        Root(
+                            initialTab = startTab,
+                            openDeepFocusInitially = openDeep,
+                            deepFocusSignal = deepFocusSignal,
+                            nfcAvailState = nfcAvailState,
+                            nfcScanningState = nfcScanningState,
+                            onRequestNfcScan = { cb ->
+                                nfcCapture = cb
+                                nfcScanningState.value = true
+                            },
+                            onCancelNfcScan = {
+                                nfcCapture = null
+                                nfcScanningState.value = false
+                            }
+                        )
                     }
                 }
             }
@@ -170,6 +234,10 @@ private fun Root(
     initialTab: String? = null,
     openDeepFocusInitially: Boolean = false,
     deepFocusSignal: MutableStateFlow<Int>? = null,
+    nfcAvailState: MutableStateFlow<NfcAvailability>? = null,
+    nfcScanningState: MutableStateFlow<Boolean>? = null,
+    onRequestNfcScan: ((String) -> Unit) -> Unit = {},
+    onCancelNfcScan: () -> Unit = {},
     model: GateModel = viewModel()
 ) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -193,6 +261,10 @@ private fun Root(
                     initialTab = initialTab,
                     openDeepFocusInitially = openDeepFocusInitially,
                     deepFocusSignal = deepFocusSignal,
+                    nfcAvailState = nfcAvailState,
+                    nfcScanningState = nfcScanningState,
+                    onRequestNfcScan = onRequestNfcScan,
+                    onCancelNfcScan = onCancelNfcScan,
                     pause = { model.update { it.copy(paused = !it.paused) } },
                     replay = { replay = true }
                 )
@@ -213,6 +285,10 @@ private fun Shell(
     initialTab: String?,
     openDeepFocusInitially: Boolean,
     deepFocusSignal: MutableStateFlow<Int>?,
+    nfcAvailState: MutableStateFlow<NfcAvailability>?,
+    nfcScanningState: MutableStateFlow<Boolean>?,
+    onRequestNfcScan: ((String) -> Unit) -> Unit,
+    onCancelNfcScan: () -> Unit,
     pause: () -> Unit,
     replay: () -> Unit
 ) {
@@ -225,17 +301,27 @@ private fun Shell(
     var targets by remember { mutableStateOf(emptyList<Target>()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val habits by remember(repo) { repo.dao.habits() }.collectAsStateWithLifecycle(emptyList())
+    val groups by remember(repo) { repo.dao.rewardGroups() }.collectAsStateWithLifecycle(emptyList())
+    val reminders by remember(repo) { repo.dao.reminders() }.collectAsStateWithLifecycle(emptyList())
     val rules by remember(repo) { repo.dao.rules() }.collectAsStateWithLifecycle(emptyList())
     val ledger by remember(repo) { repo.dao.ledger() }.collectAsStateWithLifecycle(emptyList())
     val day = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
-    val events by remember(day) { repo.dao.events(dayStart(day.minusDays(6))) }.collectAsStateWithLifecycle(emptyList())
+    val events by remember(day) { repo.dao.events(dayStart(day.minusDays(13))) }.collectAsStateWithLifecycle(emptyList())
     val completionsSince = remember(day) { day.minusWeeks(20).toString() }
     val completions by remember(repo, completionsSince) { repo.dao.completionsSince(completionsSince) }
         .collectAsStateWithLifecycle(emptyList())
     val focusSince = remember(day) { day.minusDays(29).toString() }
     val focusSessions by remember(repo, focusSince) { repo.dao.focusSessionsSince(focusSince) }
         .collectAsStateWithLifecycle(emptyList())
+    val nfcState = nfcAvailState?.collectAsStateWithLifecycle()?.value ?: NfcAvailability.NOT_SUPPORTED
+    val scanningTag = nfcScanningState?.collectAsStateWithLifecycle()?.value ?: false
     val owner = LocalLifecycleOwner.current
+
+    val prefs = state.prefs ?: return
+    val timerRunning = remember(prefs.extra, now) {
+        val pomo = prefs.pomodoro()
+        (prefs.number("end") > now) || (pomo.isActive && !pomo.isPaused)
+    }
 
     LaunchedEffect(initialTab) {
         if (initialTab != null && tabs.any { it.first == initialTab }) {
@@ -244,6 +330,10 @@ private fun Shell(
     }
 
     LaunchedEffect(repo) {
+        withContext(Dispatchers.IO) {
+            runCatching { repo.applyRetention() }
+            runCatching { repo.syncReminders() }
+        }
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { targets = withContext(Dispatchers.IO) { context.blockable() } }
             launch {
@@ -255,6 +345,12 @@ private fun Shell(
             launch {
                 FocusNotification.update(context, repo.preferences.first())
             }
+        }
+    }
+
+    // Adaptive clock tick: 1s during active focus/Pomodoro timers, 30s when idle for battery efficiency.
+    LaunchedEffect(repo, timerRunning) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
                 now = System.currentTimeMillis()
                 val cur = repo.preferences.first()
@@ -263,14 +359,17 @@ private fun Shell(
                 if (end in 1..now || (pomo.isActive && !pomo.isPaused && pomo.phaseEndMillis in 1..now)) {
                     repo.finishFocus(context)
                 }
-                delay(1000)
+                delay(if (timerRunning) 1000L else 30_000L)
             }
         }
     }
 
-    val prefs = state.prefs ?: return
     var wallet by rememberSaveable { mutableStateOf(false) }
     var deepFocus by rememberSaveable { mutableStateOf(openDeepFocusInitially) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showBackup by rememberSaveable { mutableStateOf(false) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    var showReport by rememberSaveable { mutableStateOf(false) }
     val signalTick = deepFocusSignal?.collectAsStateWithLifecycle()?.value ?: 0
     LaunchedEffect(signalTick) {
         if (signalTick > 0) deepFocus = true
@@ -278,6 +377,41 @@ private fun Shell(
     var preview by remember { mutableStateOf<Challenge?>(null) }
 
     if (wallet) PassWallet(ledger, habits, rules, now) { wallet = false }
+    if (showSettings) {
+        SettingsHubSheet(
+            repo = repo,
+            prefs = prefs,
+            onOpenPrivacy = { showSettings = false; showPrivacy = true },
+            onOpenBackup = { showSettings = false; showBackup = true },
+            onReplayIntro = { showSettings = false; replay() },
+            onClose = { showSettings = false }
+        )
+    }
+    if (showPrivacy) {
+        PrivacyDataSheet(
+            repo = repo,
+            prefs = prefs,
+            habits = habits,
+            onOpenBackup = { showPrivacy = false; showBackup = true },
+            onClose = { showPrivacy = false }
+        )
+    }
+    if (showBackup) {
+        BackupRestoreSheet(repo = repo, prefs = prefs, onClose = { showBackup = false })
+    }
+    if (showReport) {
+        WeeklyReportSheet(
+            prefs = prefs,
+            habits = habits,
+            completions = completions,
+            focusSessions = focusSessions,
+            ledger = ledger,
+            impulses = events,
+            rules = rules,
+            today = day,
+            onClose = { showReport = false }
+        )
+    }
     preview?.let { challenge ->
         BackHandler { preview = null }
         Gate(challenge, { preview = null }, { _, _ -> preview = null })
@@ -339,10 +473,16 @@ private fun Shell(
                         }
                         Spacer(Modifier.height(14.dp))
                         when (name) {
-                            "Today" -> Today(repo, habits, completions, ledger, day, now, prefs, { deepFocus = true }, replay)
-                            "Habits" -> Habits(repo, habits, completions, targets, prefs, day)
-                            "Shields" -> Shields(repo, prefs, targets, rules, events, now) { preview = it }
-                            else -> Insights(prefs, events, rules, habits, completions, focusSessions, day) { nav.navigate("Shields") }
+                            "Today" -> Today(repo, habits, completions, ledger, day, now, prefs, { deepFocus = true }, replay, groups) { showSettings = true }
+                            "Habits" -> Habits(
+                                repo, habits, completions, targets, prefs, day,
+                                groups = groups, reminders = reminders, nfcState = nfcState,
+                                scanningTagActive = scanningTag,
+                                onRequestNfcScan = onRequestNfcScan,
+                                onCancelNfcScan = onCancelNfcScan
+                            )
+                            "Shields" -> Shields(repo, prefs, targets, rules, events, now, onOpenSettings = { showSettings = true }) { preview = it }
+                            else -> Insights(prefs, events.filter { it.timestamp >= dayStart(day.minusDays(6)) }, rules, habits, completions, focusSessions, day, onOpenReport = { showReport = true }) { nav.navigate("Shields") }
                         }
                     }
                 }

@@ -58,14 +58,15 @@ fun WeeklySummaryCard(
     focusSummary: FocusSummary,
     habitConsistency7d: Int,
     winRatePercent: Int?,
-    peakHourLabel: String?
+    peakHourLabel: String?,
+    onOpenReport: () -> Unit = {}
 ) {
     val accent = LocalAccent.current
     val focusDelta = percentDelta(focusSummary.weekMinutes.toLong(), focusSummary.prevWeekMinutes.toLong())
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Weekly summary", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Badge("Measured", accent)
+            Badge("Report →", accent, onOpenReport)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SummaryBox(
