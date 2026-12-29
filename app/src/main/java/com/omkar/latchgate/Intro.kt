@@ -6,114 +6,252 @@ import android.net.Uri
 import android.os.Process
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.*
-import androidx.compose.foundation.shape.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.*
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.*
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.*
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import kotlinx.coroutines.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-private val palette = listOf(Mint, Sky, Violet, Amber)
-private val pages = listOf(
-    Triple(Glyphs.TaskAlt, "Earn Your Scroll", "Finish daily habits to bank timed passes for the apps you choose."),
-    Triple(Glyphs.Keyboard, "Type Before You Drift", "Type a sentence or take a three-second pause. You can always turn shields off."),
-    Triple(Glyphs.Lock, "Private by Design", "Your data stays on this phone with AES-256 encryption. No internet permission. Short-form auto-exit is optional.")
+data class OnboardingResult(
+    val userName: String = "",
+    val goals: Set<String> = emptySet(),
+    val accentIndex: Int = 0,
+    val firstHabitTitle: String = "",
+    val createStarterSpaces: Boolean = false
 )
 
-@Composable
-fun Intro(done: () -> Unit) {
-    var stage by rememberSaveable { mutableIntStateOf(0) }
-    val view = LocalView.current
-    val scope = rememberCoroutineScope()
-    val pager = rememberPagerState { pages.size }
-    when (stage) {
-        0 -> {
-            val pulse = remember { Animatable(.72f) }
-            LaunchedEffect(Unit) {
-                launch { pulse.animateTo(1f, motion) }
-                delay(450)
-                view.pulse(Feedback.Confirm)
-                delay(750)
-                stage = 1
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.size(92.dp).scale(pulse.value)) {
-                    val brush = Brush.linearGradient(palette)
-                    val w = size.width
-                    val stroke = Stroke(w * .062f, cap = StrokeCap.Round)
-                    drawArc(brush, 180f, 180f, false, Offset(w*.28f, w*.08f), Size(w*.44f, w*.56f), style = stroke)
-                    drawRoundRect(brush, Offset(w*.16f, w*.36f), Size(w*.68f, w*.54f), CornerRadius(w*.11f), style = stroke)
-                    drawLine(brush, Offset(w*.5f,w*.57f), Offset(w*.5f,w*.69f), stroke.width, StrokeCap.Round)
-                }
-                Spacer(Modifier.height(20.dp))
-                Text("LatchGate", fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        1 -> Column(Modifier.fillMaxSize().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            TextButton({ stage = 2 }, Modifier.align(Alignment.End).padding(end = 16.dp)) { Text("Skip", color = Primary) }
-            HorizontalPager(pager, Modifier.weight(1f)) { i ->
-                val (icon, title, copy) = pages[i]
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            palette.forEachIndexed { index, color ->
-                                val center = Offset(size.width * (if (index % 2 == 0) .38f else .62f),
-                                    size.height * (if (index < 2) .38f else .62f))
-                                drawCircle(Brush.radialGradient(listOf(color.copy(.16f), Color.Transparent), center, size.width*.38f),
-                                    size.width*.38f, center)
-                            }
-                        }
-                        Icon(icon, null, Modifier.size(90.dp), tint = palette[i])
-                    }
-                    Text(title, fontSize = 29.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text(copy, Modifier.padding(16.dp), color = Color.LightGray, textAlign = TextAlign.Center, lineHeight = 24.sp)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                pages.indices.forEach {
-                    val selected = it == pager.currentPage
-                    Spacer(Modifier.size(if (selected) 22.dp else 7.dp, 7.dp).background(if (selected) LocalAccent.current else Muted, CircleShape))
-                }
-            }
-            val last = pager.currentPage == pages.lastIndex
-            Action(if (last) "Get Started" else "Next") {
-                if (last) stage = 2 else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-            }
-        }
-        else -> Permissions(done)
-    }
-}
+private val goalOptions = listOf("Deep study", "Less doomscrolling", "Better sleep", "Daily habits")
+private val habitPresets = listOf("Read for 20 minutes", "Morning workout", "Physics revision")
 
 @Composable
-private fun Action(label: String, click: () -> Unit) {
-    Button(click, Modifier.fillMaxWidth().padding(20.dp).heightIn(min = 56.dp)) {
-        Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+fun Intro(
+    onAccentPreview: (Int) -> Unit = {},
+    done: () -> Unit = {},
+    onCompleteWithData: ((OnboardingResult) -> Unit)? = null
+) {
+    var stage by rememberSaveable { mutableIntStateOf(0) }
+    var userName by rememberSaveable { mutableStateOf("") }
+    var selectedGoals by remember { mutableStateOf(setOf("Deep study")) }
+    var accentIdx by rememberSaveable { mutableIntStateOf(0) }
+    var firstHabit by rememberSaveable { mutableStateOf("") }
+    var starterSpaces by rememberSaveable { mutableStateOf(true) }
+    var demoTyped by remember { mutableStateOf("") }
+    val demoSentence = "I choose with intent"
+
+    val view = LocalView.current
+    val accent = accentsUI.getOrElse(accentIdx) { Mint }
+
+    fun finish() {
+        if (onCompleteWithData != null) {
+            onCompleteWithData(OnboardingResult(userName.trim(), selectedGoals, accentIdx, firstHabit.trim(), starterSpaces))
+        } else {
+            done()
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        if (stage > 0) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    for (s in 1..3) {
+                        Spacer(
+                            Modifier.size(if (s == stage) 22.dp else 7.dp, 6.dp)
+                                .clip(CircleShape)
+                                .background(if (s <= stage) accent else CellEmpty)
+                        )
+                    }
+                }
+                TextButton({ stage = 3 }) { Text("Skip", color = SecondaryText) }
+            }
+        }
+
+        when (stage) {
+            0 -> {
+                val scale = remember { Animatable(0.70f) }
+                val sweep = remember { Animatable(0f) }
+                LaunchedEffect(Unit) {
+                    launch { scale.animateTo(1f, motion) }
+                    launch { sweep.animateTo(1f, tween(700)) }
+                    delay(480)
+                    view.pulse(Feedback.Confirm)
+                    delay(750)
+                    stage = 1
+                }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawCircle(
+                            Brush.radialGradient(
+                                listOf(Mint.copy(alpha = 0.14f), Color.Transparent),
+                                center = Offset(size.width / 2f, size.height * 0.45f),
+                                radius = size.width * 0.55f
+                            )
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.size(104.dp).scale(scale.value)) {
+                            val brush = Brush.linearGradient(listOf(Mint, Sky, Violet))
+                            val w = size.width
+                            val stroke = Stroke(w * 0.062f, cap = StrokeCap.Round)
+                            drawArc(brush, 180f, 180f * sweep.value, false, Offset(w * 0.28f, w * 0.08f), Size(w * 0.44f, w * 0.56f), style = stroke)
+                            drawRoundRect(brush, Offset(w * 0.16f, w * 0.36f), Size(w * 0.68f, w * 0.54f), CornerRadius(w * 0.11f), style = stroke)
+                            drawLine(brush, Offset(w * 0.5f, w * 0.57f), Offset(w * 0.5f, w * 0.57f + w * 0.12f * sweep.value), stroke.width, StrokeCap.Round)
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Text("LatchGate", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Primary)
+                        Text("Earn a break. Pause before scrolling.", color = SecondaryText, fontSize = 13.sp)
+                    }
+                }
+            }
+            1 -> Column(Modifier.fillMaxSize().imePadding()) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Make it yours", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Takes under a minute. Everything stays encrypted on this phone — zero internet permissions.", color = SecondaryText, fontSize = 13.sp)
+                    OutlinedTextField(userName, { userName = it.take(28) }, label = { Text("First name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("What are you focusing on?", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    goalOptions.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { g ->
+                                val on = g in selectedGoals
+                                OutlinedButton(
+                                    { selectedGoals = if (on) selectedGoals - g else selectedGoals + g },
+                                    Modifier.weight(1f).heightIn(min = 48.dp),
+                                    border = if (on) androidx.compose.foundation.BorderStroke(1.dp, accent) else HairlineStrong
+                                ) { Text(g, color = if (on) accent else Primary, fontSize = 12.sp) }
+                            }
+                        }
+                    }
+                    Text("Accent color", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Choices(listOf("Emerald", "Ocean", "Purple", "Amber", "Mono"), accentIdx, accent) { idx ->
+                        accentIdx = idx
+                        onAccentPreview(idx)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Add starter Focus Spaces", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            Text("Study, Sleep, Personal & School", color = Muted, fontSize = 11.sp)
+                        }
+                        Switch(starterSpaces, { starterSpaces = it })
+                    }
+                }
+                Button(
+                    { stage = 2 },
+                    Modifier.fillMaxWidth().padding(20.dp).heightIn(min = 54.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+                ) { Text("Next", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            }
+            2 -> Column(Modifier.fillMaxSize().imePadding()) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("First habit & gate demo", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Pick one starter habit (optional):", color = SecondaryText, fontSize = 13.sp)
+                    habitPresets.forEach { preset ->
+                        val on = firstHabit == preset
+                        OutlinedButton(
+                            { firstHabit = if (on) "" else preset },
+                            Modifier.fillMaxWidth(),
+                            border = if (on) androidx.compose.foundation.BorderStroke(1.dp, accent) else HairlineStrong
+                        ) { Text(preset, color = if (on) accent else Primary) }
+                    }
+                    Panel(color = CardElevated) {
+                        Text("Try the sentence gate", fontWeight = FontWeight.Bold)
+                        Text(
+                            buildAnnotatedString {
+                                demoSentence.forEachIndexed { idx, ch ->
+                                    val c = when {
+                                        demoTyped == demoSentence -> accent
+                                        idx >= demoTyped.length -> Untyped
+                                        demoTyped[idx] == ch -> Primary
+                                        else -> Coral
+                                    }
+                                    withStyle(SpanStyle(color = c)) { append(ch) }
+                                }
+                            },
+                            style = Counter.copy(fontSize = 18.sp)
+                        )
+                        OutlinedTextField(
+                            demoTyped, { demoTyped = it.take(demoSentence.length) },
+                            label = { Text(if (demoTyped == demoSentence) "Unlocked!" else "Type above (optional)") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                Button(
+                    { stage = 3 },
+                    Modifier.fillMaxWidth().padding(20.dp).heightIn(min = 54.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+                ) { Text("Next", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            }
+            else -> Permissions(::finish)
+        }
     }
 }
 
 @Composable
 private fun Permissions(done: () -> Unit) {
     val context = LocalContext.current
+    val accent = LocalAccent.current
     var usage by remember { mutableStateOf(false) }
     var overlay by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         @Suppress("DEPRECATION")
         usage = context.getSystemService(AppOpsManager::class.java).checkOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
+            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
+        ) == AppOpsManager.MODE_ALLOWED
         overlay = Settings.canDrawOverlays(context)
         onPauseOrDispose { }
     }
@@ -123,27 +261,35 @@ private fun Permissions(done: () -> Unit) {
             .recoverCatching { context.startActivity(Intent(action)) }.isFailure
     }
     Column(Modifier.fillMaxSize().padding(vertical = 12.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom)) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom)
+        ) {
             Text("Your permissions", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("All are optional. You can change these in Android settings at any time.", color = Color.LightGray)
-            Access("Usage access", "Measure time spent in selected apps.", usage) { settings(Settings.ACTION_USAGE_ACCESS_SETTINGS) }
-            Access("Display over apps", "Show a gate when you open a shielded app.", overlay) { settings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION) }
+            Text("All are optional and can be changed anytime in Android settings. Master Pause always works.", color = SecondaryText, fontSize = 13.sp)
+            Access("Usage access", "Measure screen time and check active foreground app rules locally.", usage) { settings(Settings.ACTION_USAGE_ACCESS_SETTINGS) }
+            Access("Display over apps", "Show the pause gate when opening a shielded app.", overlay) { settings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION) }
             AccessGuard()
             if (error) Text("Open Special app access in Android settings.", color = Amber)
         }
-        Action("Continue to Today", done)
+        Button(
+            done,
+            Modifier.fillMaxWidth().padding(20.dp).heightIn(min = 56.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+        ) { Text("Continue to Today", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
 @Composable
 fun Access(title: String, copy: String, enabled: Boolean, click: (() -> Unit)?) {
-    Surface(shape = RoundedCornerShape(18.dp), border = Hairline) {
-        Row(Modifier.fillMaxWidth().clickable(enabled = click != null) { click?.invoke() }.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+    Surface(shape = RoundedCornerShape(18.dp), border = Hairline, color = CardBlack) {
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = click != null) { click?.invoke() }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(Modifier.weight(1f).padding(end = 10.dp)) {
                 Text(title, fontWeight = FontWeight.SemiBold)
-                Text(copy, color = Color.LightGray, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(copy, color = SecondaryText, fontSize = 13.sp, lineHeight = 18.sp)
             }
             Switch(enabled, null, enabled = click != null)
         }

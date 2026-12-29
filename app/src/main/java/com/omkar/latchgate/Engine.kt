@@ -24,9 +24,17 @@ fun Preferences.customCategories(): List<AppCategory> = parseCustomCategories(op
 fun Preferences.saveCustomCategories(list: List<AppCategory>) = set("customCategories", serializeCustomCategories(list))
 fun Preferences.bedtimeConfig(): BedtimeConfig = BedtimeConfig.parse(option("bedtime"))
 fun Preferences.saveBedtimeConfig(cfg: BedtimeConfig) = set("bedtime", cfg.serialize())
-fun Preferences.todayOrder(): List<String> =
-    option("todayOrder").split(',').filter { it in setOf("score", "focus", "habits", "garden") }
-        .let { list -> if (list.isEmpty()) listOf("score", "focus", "habits", "garden") else list + listOf("score", "focus", "habits", "garden").filter { it !in list } }
+fun Preferences.todayOrder(): List<String> {
+    val defaults = listOf("score", "stats", "space", "focus", "briefing", "habits", "garden")
+    val saved = option("todayOrder").split(',').filter { it in defaults }.distinct()
+    return if (saved.isEmpty()) defaults else saved + defaults.filter { it !in saved }
+}
+fun FocusSpace.toScheduleInput(): SpaceScheduleInput = SpaceScheduleInput(
+    id = id, name = name, iconKey = iconKey, colorIndex = colorIndex,
+    focusMinutes = focusMinutes, sentenceGateEnabled = sentenceGateEnabled == 1,
+    scheduleEnabled = scheduleEnabled == 1, startMinute = startMinute, endMinute = endMinute,
+    daysMask = daysMask, appPolicies = appPolicies
+)
 fun Preferences.sectionVisible(key: String): Boolean = option(key) != "false"
 
 fun dayStart(date: LocalDate = LocalDate.now()) = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()

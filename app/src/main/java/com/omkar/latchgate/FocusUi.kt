@@ -324,6 +324,7 @@ fun DeepFocusOverlay(
     habits: List<Habit>,
     prefs: Preferences,
     now: Long,
+    onOpenJournal: () -> Unit = {},
     onMinimize: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -507,7 +508,10 @@ fun DeepFocusOverlay(
                     )
                 }
 
-                Badge(if (prefs.paused) "Shields paused" else "Shields active", if (prefs.paused) Amber else Muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Badge(if (prefs.paused) "Shields paused" else "Shields active", if (prefs.paused) Amber else Muted)
+                    Badge("＋ Journal thought", SecondaryText, onOpenJournal)
+                }
             }
 
             Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

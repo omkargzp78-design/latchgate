@@ -5,7 +5,8 @@ import org.json.JSONObject
 
 private val portablePrefKeys = setOf(
     "accent", "customAccentHex", "haptics", "reduced", "animIntensity", "compactLayout",
-    "todayOrder", "showScore", "showFocus", "showGarden", "showHabits",
+    "dotMatrix", "userName", "activeSpaceOverride", "onboardingGoals",
+    "todayOrder", "showScore", "showStats", "showSpace", "showFocus", "showBriefing", "showGarden", "showHabits",
     "scoreEnabled", "dailyFocusGoalMin", "achievementsEnabled", "bedtime",
     "tone", "custom", "smart", "pill", "buzz", "intent", "adaptive", "realityTone", "realityCustom",
     "customCategories", "autoShieldFocus", "quietHours", "remindersEnabled",
@@ -29,6 +30,10 @@ data class BackupSnapshot(
     val subjects: List<StudySubject> = emptyList(),
     val budgets: List<AppBudget> = emptyList(),
     val intentions: List<IntentionEntry> = emptyList(),
+    val spaces: List<FocusSpace> = emptyList(),
+    val chains: List<HabitChain> = emptyList(),
+    val journal: List<DistractionThought> = emptyList(),
+    val reflections: List<DailyReflection> = emptyList(),
     val portableExtra: JSONObject,
     val paused: Boolean
 )
@@ -46,6 +51,10 @@ suspend fun buildBackupJson(repo: Repository, prefs: Preferences, appVersion: St
     val subjects = dao.allStudySubjects()
     val budgets = dao.allAppBudgets()
     val intentions = if (includeImpulses) dao.allIntentions() else emptyList()
+    val spaces = dao.allFocusSpaces()
+    val chains = dao.allHabitChains()
+    val journal = dao.allDistractions()
+    val reflections = dao.allReflections()
 
     val sourceExtra = runCatching { JSONObject(prefs.extra) }.getOrDefault(JSONObject())
     val safeExtra = JSONObject()
@@ -122,6 +131,33 @@ suspend fun buildBackupJson(repo: Repository, prefs: Preferences, appVersion: St
             intentions.forEach { i ->
                 put(JSONObject().put("id", i.id).put("packageName", i.packageName).put("appName", i.appName)
                     .put("reason", i.reason).put("plannedMinutes", i.plannedMinutes).put("timestamp", i.timestamp))
+            }
+        })
+        .put("focusSpaces", JSONArray().apply {
+            spaces.forEach { s ->
+                put(JSONObject().put("id", s.id).put("name", s.name).put("iconKey", s.iconKey)
+                    .put("colorIndex", s.colorIndex).put("focusMinutes", s.focusMinutes)
+                    .put("sentenceGateEnabled", s.sentenceGateEnabled).put("scheduleEnabled", s.scheduleEnabled)
+                    .put("startMinute", s.startMinute).put("endMinute", s.endMinute)
+                    .put("daysMask", s.daysMask).put("appPolicies", s.appPolicies).put("sortOrder", s.sortOrder))
+            }
+        })
+        .put("habitChains", JSONArray().apply {
+            chains.forEach { c ->
+                put(JSONObject().put("id", c.id).put("name", c.name).put("iconKey", c.iconKey)
+                    .put("colorIndex", c.colorIndex).put("habitIdsCsv", c.habitIdsCsv).put("period", c.period))
+            }
+        })
+        .put("distractionJournal", JSONArray().apply {
+            journal.forEach { j ->
+                put(JSONObject().put("id", j.id).put("text", j.text).put("sessionLabel", j.sessionLabel)
+                    .put("resolved", j.resolved).put("timestamp", j.timestamp))
+            }
+        })
+        .put("reflections", JSONArray().apply {
+            reflections.forEach { r ->
+                put(JSONObject().put("dateKey", r.dateKey).put("wins", r.wins)
+                    .put("distractions", r.distractions).put("mood", r.mood).put("updatedAt", r.updatedAt))
             }
         })
         .put("ledger", JSONArray().apply {
@@ -248,6 +284,51 @@ fun parseBackupJson(jsonText: String): BackupSnapshot {
         )
     }
 
+    val spacesArr = root.optJSONArray("focusSpaces") ?: JSONArray()
+    val spaces = (0 until spacesArr.length()).map { idx ->
+        val o = spacesArr.getJSONObject(idx)
+        FocusSpace(
+            id = o.getLong("id"), name = o.getString("name"),
+            iconKey = o.optString("iconKey", "book"), colorIndex = o.optInt("colorIndex", 0),
+            focusMinutes = o.optInt("focusMinutes", 50),
+            sentenceGateEnabled = o.optInt("sentenceGateEnabled", 1),
+            scheduleEnabled = o.optInt("scheduleEnabled", 0),
+            startMinute = o.optInt("startMinute", 960), endMinute = o.optInt("endMinute", 1200),
+            daysMask = o.optInt("daysMask", 127), appPolicies = o.optString("appPolicies", ""),
+            sortOrder = o.optInt("sortOrder", idx)
+        )
+    }
+
+    val chainsArr = root.optJSONArray("habitChains") ?: JSONArray()
+    val chains = (0 until chainsArr.length()).map { idx ->
+        val o = chainsArr.getJSONObject(idx)
+        HabitChain(
+            id = o.getLong("id"), name = o.getString("name"),
+            iconKey = o.optString("iconKey", "sun"), colorIndex = o.optInt("colorIndex", 0),
+            habitIdsCsv = o.optString("habitIdsCsv", ""), period = o.optString("period", "MORNING")
+        )
+    }
+
+    val jArr = root.optJSONArray("distractionJournal") ?: JSONArray()
+    val journal = (0 until jArr.length()).map { idx ->
+        val o = jArr.getJSONObject(idx)
+        DistractionThought(
+            id = o.getLong("id"), text = o.getString("text"),
+            sessionLabel = o.optString("sessionLabel", ""),
+            resolved = o.optInt("resolved", 0), timestamp = o.getLong("timestamp")
+        )
+    }
+
+    val rArr = root.optJSONArray("reflections") ?: JSONArray()
+    val reflections = (0 until rArr.length()).map { idx ->
+        val o = rArr.getJSONObject(idx)
+        DailyReflection(
+            dateKey = o.getString("dateKey"), wins = o.optString("wins", ""),
+            distractions = o.optString("distractions", ""), mood = o.optInt("mood", 2),
+            updatedAt = o.optLong("updatedAt", 0L)
+        )
+    }
+
     val ledgerArr = root.optJSONArray("ledger") ?: JSONArray()
     val ledger = (0 until ledgerArr.length()).map { idx ->
         val o = ledgerArr.getJSONObject(idx)
@@ -290,6 +371,7 @@ fun parseBackupJson(jsonText: String): BackupSnapshot {
         habits = habits, groups = groups, reminders = reminders, completions = completions,
         focusSessions = focusSessions, ledger = ledger, rules = rules, impulses = impulses,
         subjects = subjects, budgets = budgets, intentions = intentions,
+        spaces = spaces, chains = chains, journal = journal, reflections = reflections,
         portableExtra = root.optJSONObject("preferences") ?: JSONObject(),
         paused = root.optBoolean("paused", false)
     )

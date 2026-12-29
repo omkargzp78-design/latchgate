@@ -14,4 +14,10 @@
     <string name="widget_wallet_desc">Available passes, remaining minutes and active unlocked session.</string>
     <string name="tile_focus_label">Start focus</string>
     <string name="tile_shields_label">LatchGate shields</string>
+    <string name="shortcut_focus_25_short">Focus</string>
+    <string name="shortcut_focus_25_long">Start Deep Focus</string>
+    <string name="shortcut_spaces_short">Spaces</string>
+    <string name="shortcut_spaces_long">Open Focus Spaces</string>
+    <string name="shortcut_journal_short">Journal</string>
+    <string name="shortcut_journal_long">Distraction Journal</string>
 </resources>

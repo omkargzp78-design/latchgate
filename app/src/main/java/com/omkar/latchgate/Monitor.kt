@@ -42,6 +42,7 @@ class Monitor : Service() {
     private var paused = true
     private var options = Preferences()
     private var schedules = emptyList<Routine>()
+    private var spaces = emptyList<SpaceScheduleInput>()
     private var overrideTier: Tier? = null
     private val pill by lazy { SessionPill(this) }
     private var allowed = emptyMap<String, Target>()
@@ -110,6 +111,11 @@ class Monitor : Service() {
             allowed = withContext(Dispatchers.IO) { blockable().associateBy { it.pkg } }
             lastAllowedRefreshMs = System.currentTimeMillis()
             cursor = System.currentTimeMillis()
+            launch {
+                repo.dao.focusSpaces().collect { list ->
+                    spaces = list.map { it.toScheduleInput() }
+                }
+            }
             launch {
                 repo.preferences.collect {
                     options = it
@@ -204,8 +210,11 @@ class Monitor : Service() {
         if (changed) { clear(); current = pkg }
         val target = allowed[pkg] ?: return
         val nowDt = java.time.LocalDateTime.now()
+        val activeSpace = resolveActiveSpace(spaces, options.number("activeSpaceOverride"), nowDt)
+        val spaceMode = activeSpace?.let { parseAppPolicies(it.appPolicies)[pkg] }
+        val spaceTier = spaceMode?.let { effectiveTierForSpace(it, activeSpace.sentenceGateEnabled) }
         val bedtimeTier = if (options.bedtimeConfig().shouldRestrict(pkg, nowDt)) Tier.SENTENCE_ONLY else null
-        val tier = schedules.tierFor(pkg, nowDt) ?: bedtimeTier
+        val tier = spaceTier ?: schedules.tierFor(pkg, nowDt) ?: bedtimeTier
         val boundary = tier != overrideTier
         overrideTier = tier
         if (boundary) hide()

@@ -144,6 +144,7 @@ class GateModel(app: android.app.Application) : AndroidViewModel(app) {
 
 class MainActivity : ComponentActivity() {
     private val deepFocusSignal = MutableStateFlow(0)
+    private val openSheetSignal = MutableStateFlow<String?>(null)
     private val nfcAvailState = MutableStateFlow(NfcAvailability.NOT_SUPPORTED)
     private val nfcScanningState = MutableStateFlow(false)
     private var nfcCapture: ((String) -> Unit)? = null
@@ -198,6 +199,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val startTab = intent?.getStringExtra(EXTRA_START_TAB)
         val openDeep = intent?.getBooleanExtra(EXTRA_OPEN_DEEP_FOCUS, false) == true
+        openSheetSignal.value = intent?.getStringExtra(EXTRA_OPEN_SHEET)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -211,6 +213,7 @@ class MainActivity : ComponentActivity() {
                             initialTab = startTab,
                             openDeepFocusInitially = openDeep,
                             deepFocusSignal = deepFocusSignal,
+                            openSheetSignal = openSheetSignal,
                             nfcAvailState = nfcAvailState,
                             nfcScanningState = nfcScanningState,
                             onRequestNfcScan = { cb ->
@@ -234,11 +237,13 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_OPEN_DEEP_FOCUS, false)) {
             deepFocusSignal.value += 1
         }
+        intent.getStringExtra(EXTRA_OPEN_SHEET)?.let { openSheetSignal.value = it }
     }
 
     companion object {
         const val EXTRA_START_TAB = "start_tab"
         const val EXTRA_OPEN_DEEP_FOCUS = "open_deep_focus"
+        const val EXTRA_OPEN_SHEET = "open_sheet"
     }
 }
 
@@ -247,6 +252,7 @@ private fun Root(
     initialTab: String? = null,
     openDeepFocusInitially: Boolean = false,
     deepFocusSignal: MutableStateFlow<Int>? = null,
+    openSheetSignal: MutableStateFlow<String?>? = null,
     nfcAvailState: MutableStateFlow<NfcAvailability>? = null,
     nfcScanningState: MutableStateFlow<Boolean>? = null,
     onRequestNfcScan: ((String) -> Unit) -> Unit = {},
@@ -259,6 +265,7 @@ private fun Root(
     val animIntensity = prefs?.number("animIntensity")?.toInt()?.coerceIn(0, 2) ?: 0
     val reduced = prefs?.on("reduced") == true || animIntensity == 2
     val compact = prefs?.on("compactLayout") == true
+    val dotMatrix = prefs?.on("dotMatrix") == true
     val bedtime = remember(prefs?.extra) { prefs?.bedtimeConfig() ?: BedtimeConfig() }
     val dimmed = bedtime.enabled && bedtime.dimInterface && bedtime.isActiveAt(java.time.LocalDateTime.now())
     SideEffect { feedbackMode = prefs?.number("haptics")?.toInt() ?: 0 }
@@ -266,7 +273,8 @@ private fun Root(
         LocalAccent provides accent,
         LocalReducedMotion provides reduced,
         LocalCompact provides compact,
-        LocalAnimIntensity provides animIntensity
+        LocalAnimIntensity provides animIntensity,
+        LocalDotMatrix provides dotMatrix
     ) {
         MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = accent)) {
             Box(Modifier.fillMaxSize()) {
@@ -274,16 +282,48 @@ private fun Root(
                 when {
                     state.failed -> Text("Encrypted storage unavailable. Unlock your phone and reopen LatchGate.", Modifier.padding(28.dp))
                     state.prefs == null -> CircularProgressIndicator(strokeWidth = 2.dp, color = accent)
-                    replay || state.prefs?.hasCompletedIntro == false -> Intro {
-                        if (!replay) model.update { it.copy(hasCompletedIntro = true) }
-                        replay = false
-                    }
+                    replay || state.prefs?.hasCompletedIntro == false -> Intro(
+                        onAccentPreview = { idx -> model.setPref("accent", idx) },
+                        onCompleteWithData = { result ->
+                            if (!replay) {
+                                model.viewModelScope.launch {
+                                    val repo = model.repository.await()
+                                    repo.update { p ->
+                                        p.copy(hasCompletedIntro = true)
+                                            .set("accent", result.accentIndex)
+                                            .set("userName", result.userName)
+                                            .set("onboardingGoals", result.goals.joinToString(","))
+                                    }
+                                    if (result.firstHabitTitle.isNotBlank()) {
+                                        repo.dao.create(Habit(title = result.firstHabitTitle, category = Category.MANUAL, targetValue = 1, rewardMinutes = 15))
+                                    }
+                                    if (result.createStarterSpaces && repo.dao.allFocusSpaces().isEmpty()) {
+                                        starterFocusSpaces().forEachIndexed { idx, s ->
+                                            repo.dao.saveSpace(
+                                                FocusSpace(
+                                                    name = s.name, iconKey = s.iconKey, colorIndex = s.colorIndex,
+                                                    focusMinutes = s.focusMinutes,
+                                                    sentenceGateEnabled = if (s.sentenceGateEnabled) 1 else 0,
+                                                    scheduleEnabled = if (s.scheduleEnabled) 1 else 0,
+                                                    startMinute = s.startMinute, endMinute = s.endMinute,
+                                                    daysMask = s.daysMask, appPolicies = s.appPolicies, sortOrder = idx
+                                                )
+                                            )
+                                        }
+                                    }
+                                    repo.syncWidgets()
+                                }
+                            }
+                            replay = false
+                        }
+                    )
                     else -> Shell(
                         state = state,
                         model = model,
                         initialTab = initialTab,
                         openDeepFocusInitially = openDeepFocusInitially,
                         deepFocusSignal = deepFocusSignal,
+                        openSheetSignal = openSheetSignal,
                         nfcAvailState = nfcAvailState,
                         nfcScanningState = nfcScanningState,
                         onRequestNfcScan = onRequestNfcScan,
@@ -312,6 +352,7 @@ private fun Shell(
     initialTab: String?,
     openDeepFocusInitially: Boolean,
     deepFocusSignal: MutableStateFlow<Int>?,
+    openSheetSignal: MutableStateFlow<String?>?,
     nfcAvailState: MutableStateFlow<NfcAvailability>?,
     nfcScanningState: MutableStateFlow<Boolean>?,
     onRequestNfcScan: ((String) -> Unit) -> Unit,
@@ -343,6 +384,10 @@ private fun Shell(
     val subjects by remember(repo) { repo.dao.studySubjects() }.collectAsStateWithLifecycle(emptyList())
     val budgets by remember(repo) { repo.dao.appBudgets() }.collectAsStateWithLifecycle(emptyList())
     val intentionsLog by remember(repo) { repo.dao.intentionsLog() }.collectAsStateWithLifecycle(emptyList())
+    val focusSpaces by remember(repo) { repo.dao.focusSpaces() }.collectAsStateWithLifecycle(emptyList())
+    val habitChains by remember(repo) { repo.dao.habitChains() }.collectAsStateWithLifecycle(emptyList())
+    val journalThoughts by remember(repo) { repo.dao.distractionJournal() }.collectAsStateWithLifecycle(emptyList())
+    val reflections by remember(repo) { repo.dao.dailyReflections() }.collectAsStateWithLifecycle(emptyList())
     val nfcState = nfcAvailState?.collectAsStateWithLifecycle()?.value ?: NfcAvailability.NOT_SUPPORTED
     val scanningTag = nfcScanningState?.collectAsStateWithLifecycle()?.value ?: false
     val owner = LocalLifecycleOwner.current
@@ -407,11 +452,32 @@ private fun Shell(
     var showLimits by rememberSaveable { mutableStateOf(false) }
     var showBedtime by rememberSaveable { mutableStateOf(false) }
     var showIntentions by rememberSaveable { mutableStateOf(false) }
+    var showSpaces by rememberSaveable { mutableStateOf(false) }
+    var showBriefing by rememberSaveable { mutableStateOf(false) }
+    var showReflection by rememberSaveable { mutableStateOf(false) }
+    var showTimeline by rememberSaveable { mutableStateOf(false) }
+    var showChains by rememberSaveable { mutableStateOf(false) }
+    var showJournal by rememberSaveable { mutableStateOf(false) }
+    var showWrapped by rememberSaveable { mutableStateOf(false) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     val signalTick = deepFocusSignal?.collectAsStateWithLifecycle()?.value ?: 0
     LaunchedEffect(signalTick) {
         if (signalTick > 0) deepFocus = true
     }
+    val sheetReq = openSheetSignal?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(sheetReq) {
+        when (sheetReq) {
+            "spaces" -> { showSpaces = true; openSheetSignal?.value = null }
+            "journal" -> { showJournal = true; openSheetSignal?.value = null }
+        }
+    }
     var preview by remember { mutableStateOf<Challenge?>(null) }
+
+    val spaceInputs = remember(focusSpaces) { focusSpaces.map { it.toScheduleInput() } }
+    val manualSpaceOverride = prefs.number("activeSpaceOverride")
+    val activeSpace = remember(spaceInputs, manualSpaceOverride, now / 60_000L) {
+        resolveActiveSpace(spaceInputs, manualSpaceOverride, java.time.LocalDateTime.now())
+    }
 
     // Phase 8 live computed score, 7d history, achievements & deterministic smart insights.
     val dailyGoalMin = prefs.number("dailyFocusGoalMin").toInt().takeIf { it in 15..360 } ?: 60
@@ -451,6 +517,39 @@ private fun Shell(
     val scoreHistory = remember(habits, completions, focusSessions, events, dailyGoalMin, day) {
         buildSevenDayScoreHistory(day, ::habitPctForDay, ::focusPctForDay, { null }, ::intentPctForDay)
     }
+    val scoreDeltaWeek = remember(scoreToday, scoreHistory) {
+        val prevScores = scoreHistory.dropLast(1).mapNotNull { it.score }
+        if (scoreToday != null && prevScores.isNotEmpty()) scoreToday.score - (prevScores.sum() / prevScores.size) else null
+    }
+    val focusMinutesToday = focusMinsByDay[day] ?: 0
+    val yesterday = day.minusDays(1)
+    val briefing = remember(completions, focusMinsByDay, habits, day) {
+        val yHabits = completions.count { it.dateKey == yesterday.toString() }
+        val yFocus = focusMinsByDay[yesterday] ?: 0
+        val schedToday = habits.filter { scheduledOn(it.daysMask, day) }
+        buildMorningBriefing(yHabits, yFocus, schedToday.size, schedToday.count { it.isCompletedToday })
+    }
+    val timelineItems = remember(focusSessions, completions, habits, events, day) {
+        val dayKeyStr = day.toString()
+        val fItems = focusSessions.filter { it.dateKey == dayKeyStr }.map { Triple(it.endedAt, it.label, it.completedMinutes) }
+        val hMap = habits.associateBy { it.id }
+        val hItems = completions.filter { it.dateKey == dayKeyStr }.mapNotNull { c -> hMap[c.habitId]?.let { c.completedAt to it.title } }
+        val iItems = events.filter { it.timestamp >= dayStart(day) }.map { Triple(it.timestamp, it.type, it.packageName) }
+        buildDayTimeline(fItems, hItems, iItems)
+    }
+    val appHeatmap = remember(events, day) {
+        buildAppLaunchHeatmap(events.map { it.timestamp to it.type }, day, ZoneId.systemDefault())
+    }
+    val wrappedData = remember(focusSessions, completions, events, day) {
+        buildMonthlyWrapped(
+            today = day,
+            focusByDate = focusMinsByDay,
+            completedFocusSessions = focusSessions.count { it.completed },
+            habitsCompleted = completions.count { parseDateKey(it.dateKey)?.let { d -> !d.isBefore(day.minusDays(29)) } == true },
+            gateBailouts = events.count { it.type == EventType.SOCIAL_BAILED },
+            topDistractingApp = null
+        )
+    }
     val bestStreak = remember(habits, datesByHabit, day) {
         habits.maxOfOrNull { h -> computeHabitStreak(datesByHabit[h.id].orEmpty(), h.daysMask, day).best } ?: 0
     }
@@ -463,7 +562,7 @@ private fun Shell(
         } || focusSessions.filter { it.dateKey >= weekStartKey }.sumOf { it.completedMinutes } >= dailyGoalMin * 5
         evaluateAchievements(completedSessions, totalMins, bestStreak, weekFocusGoalMet, false)
     }
-    val smartInsights = remember(events, focusMinsByDay, habits, datesByHabit, day) {
+    val smartInsights = remember(events, focusMinsByDay, habits, datesByHabit, activeSpace, journalThoughts, day) {
         val hours = IntArray(24)
         events.filter {
             it.timestamp >= dayStart(day.minusDays(6)) &&
@@ -476,10 +575,57 @@ private fun Shell(
         val cons7 = computeOverallConsistencyPercent(
             habits.map { HabitConsistencyInput(it.daysMask, datesByHabit[it.id].orEmpty()) }, day, 7
         ).takeIf { habits.isNotEmpty() }
-        computeSmartInsights(day, hours, null, opensMap, focusMinsByDay, cons7)
+        val base = computeSmartInsights(day, hours, null, opensMap, focusMinsByDay, cons7)
+        val extra = generateBehavioralSuggestions(
+            hasActiveSpace = activeSpace != null,
+            openJournalThoughts = journalThoughts.count { it.resolved == 0 },
+            focusMinutesToday = focusMinutesToday,
+            habitsPending = habits.count { scheduledOn(it.daysMask, day) && !it.isCompletedToday },
+            eveningOpens = events.count { it.timestamp >= dayStart(day) && it.type == EventType.SOCIAL_OPENED && Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).hour >= 18 }
+        )
+        base.copy(hasEnoughData = base.hasEnoughData || extra.isNotEmpty(), suggestions = (base.suggestions + extra).take(4))
     }
 
     if (wallet) PassWallet(ledger, habits, rules, now) { wallet = false }
+    if (showSpaces) {
+        FocusSpacesSheet(
+            repo = repo, spaces = focusSpaces, targets = targets,
+            manualOverrideId = manualSpaceOverride,
+            onSetOverride = { id -> model.setPref("activeSpaceOverride", id) },
+            onStartSpaceFocus = { sp ->
+                showSpaces = false
+                model.viewModelScope.launch {
+                    repo.beginPomodoro(context, sp.focusMinutes.coerceIn(1, 180), 10, 20, 2, sp.name)
+                    deepFocus = true
+                }
+            },
+            onClose = { showSpaces = false }
+        )
+    }
+    if (showBriefing) {
+        MorningBriefingSheet(
+            briefing = briefing,
+            upcomingHabits = habits.filter { scheduledOn(it.daysMask, day) && !it.isCompletedToday },
+            activeSpaceName = activeSpace?.name,
+            onStartFocus = { showBriefing = false; deepFocus = true },
+            onClose = { showBriefing = false }
+        )
+    }
+    if (showReflection) {
+        EveningReflectionSheet(
+            repo = repo, today = day,
+            existing = reflections.find { it.dateKey == day.toString() },
+            habitsDone = habits.count { it.isCompletedToday },
+            focusMinutes = focusMinutesToday,
+            gateBailouts = events.count { it.timestamp >= dayStart(day) && it.type == EventType.SOCIAL_BAILED },
+            onClose = { showReflection = false }
+        )
+    }
+    if (showTimeline) FocusTimelineSheet(timelineItems) { showTimeline = false }
+    if (showChains) HabitChainsSheet(repo, habitChains, habits) { showChains = false }
+    if (showJournal) DistractionJournalSheet(repo, journalThoughts, activeSpace?.name ?: "Focus") { showJournal = false }
+    if (showWrapped) MonthlyWrappedSheet(prefs, wrappedData) { showWrapped = false }
+    if (showDiagnostics) DiagnosticsSheet(repo, activeSpace?.name) { showDiagnostics = false }
     if (showScore) {
         FocusScoreSheet(
             scoreResult = scoreToday,
@@ -520,6 +666,7 @@ private fun Shell(
             onSetPref = model::setPref,
             onOpenPrivacy = { showSettings = false; showPrivacy = true },
             onOpenBackup = { showSettings = false; showBackup = true },
+            onOpenDiagnostics = { showSettings = false; showDiagnostics = true },
             onReplayIntro = { showSettings = false; replay() },
             onClose = { showSettings = false }
         )
@@ -556,7 +703,7 @@ private fun Shell(
     }
     if (deepFocus) {
         BackHandler { deepFocus = false }
-        DeepFocusOverlay(repo, habits, prefs, now) { deepFocus = false }
+        DeepFocusOverlay(repo, habits, prefs, now, onOpenJournal = { showJournal = true }) { deepFocus = false }
         return
     }
 
@@ -614,31 +761,45 @@ private fun Shell(
                                 repo, habits, completions, ledger, day, now, prefs, { deepFocus = true }, replay, groups,
                                 onOpenSettings = { showSettings = true },
                                 scoreResult = scoreToday,
+                                scoreDeltaWeek = scoreDeltaWeek,
+                                focusMinutesToday = focusMinutesToday,
+                                activeSpace = activeSpace,
+                                briefing = briefing,
                                 onOpenScore = { showScore = true },
+                                onOpenSpaces = { showSpaces = true },
+                                onOpenBriefing = { showBriefing = true },
+                                onOpenReflection = { showReflection = true },
+                                onOpenTimeline = { showTimeline = true },
+                                onOpenJournal = { showJournal = true },
                                 onOpenGarden = { showGarden = true },
                                 onOpenStudy = { showStudy = true },
-                                onOpenAchievements = { showAchievements = true }
+                                onOpenAchievements = { showAchievements = true },
+                                onOpenHabitTab = { nav.navigate("Habits") { popUpTo("Today"); launchSingleTop = true } }
                             )
                             "Habits" -> Habits(
                                 repo, habits, completions, targets, prefs, day,
                                 groups = groups, reminders = reminders, nfcState = nfcState,
                                 scanningTagActive = scanningTag,
                                 onRequestNfcScan = onRequestNfcScan,
-                                onCancelNfcScan = onCancelNfcScan
+                                onCancelNfcScan = onCancelNfcScan,
+                                onOpenChains = { showChains = true }
                             )
                             "Shields" -> Shields(
                                 repo, prefs, targets, rules, events, now,
                                 onOpenSettings = { showSettings = true },
                                 onOpenLimits = { showLimits = true },
                                 onOpenBedtime = { showBedtime = true },
-                                onOpenIntentions = { showIntentions = true }
+                                onOpenIntentions = { showIntentions = true },
+                                onOpenSpaces = { showSpaces = true }
                             ) { preview = it }
                             else -> Insights(
                                 prefs,
                                 events.filter { it.timestamp >= dayStart(day.minusDays(6)) },
                                 rules, habits, completions, focusSessions, day,
                                 onOpenReport = { showReport = true },
-                                smartInsights = smartInsights
+                                onOpenWrapped = { showWrapped = true },
+                                smartInsights = smartInsights,
+                                appHeatmap = appHeatmap
                             ) { nav.navigate("Shields") }
                         }
                     }

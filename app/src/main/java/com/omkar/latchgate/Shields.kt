@@ -106,6 +106,7 @@ fun Shields(
     onOpenLimits: () -> Unit = {},
     onOpenBedtime: () -> Unit = {},
     onOpenIntentions: () -> Unit = {},
+    onOpenSpaces: () -> Unit = {},
     preview: (Challenge) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -255,9 +256,10 @@ fun Shields(
             }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onOpenLimits, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Limits", color = Primary, fontSize = 12.sp) }
-                OutlinedButton(onOpenBedtime, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Bedtime", color = if (p.bedtimeConfig().enabled) Amber else Primary, fontSize = 12.sp) }
-                OutlinedButton(onOpenIntentions, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Intentions", color = SecondaryText, fontSize = 12.sp) }
+                OutlinedButton(onOpenSpaces, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Spaces", color = accent, fontSize = 11.sp) }
+                OutlinedButton(onOpenLimits, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Limits", color = Primary, fontSize = 11.sp) }
+                OutlinedButton(onOpenBedtime, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Bedtime", color = if (p.bedtimeConfig().enabled) Amber else Primary, fontSize = 11.sp) }
+                OutlinedButton(onOpenIntentions, Modifier.weight(1f), border = HairlineStrong, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Intent", color = SecondaryText, fontSize = 11.sp) }
             }
             Text("APPS", color = Muted, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp), fontSize = 13.sp)
         }
@@ -396,7 +398,9 @@ fun Insights(
     focusSessions: List<FocusSession>,
     today: LocalDate,
     onOpenReport: () -> Unit = {},
+    onOpenWrapped: () -> Unit = {},
     smartInsights: SmartInsightsResult? = null,
+    appHeatmap: Array<IntArray>? = null,
     edit: () -> Unit
 ) {
     val accent = LocalAccent.current
@@ -435,6 +439,11 @@ fun Insights(
     }
     Spacer(Modifier.height(12.dp))
     WeeklySummaryCard(focusSummary, habitConsistency7d, winRatePct, peakLabel, onOpenReport)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onOpenReport, Modifier.weight(1f), border = HairlineStrong) { Text("Weekly Report", color = accent, fontSize = 12.sp) }
+        OutlinedButton(onOpenWrapped, Modifier.weight(1f), border = HairlineStrong) { Text("Monthly Wrapped", color = Primary, fontSize = 12.sp) }
+    }
+    appHeatmap?.let { AppLaunchHeatmapCard(it, today) }
     smartInsights?.let { si ->
         val ctx = LocalContext.current
         val rulesByPkg = remember(rules) { rules.associateBy { it.packageName } }

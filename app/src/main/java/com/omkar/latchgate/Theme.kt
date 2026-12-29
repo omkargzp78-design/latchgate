@@ -87,6 +87,17 @@ val LocalAccent = compositionLocalOf { Mint }
 val LocalReducedMotion = compositionLocalOf { false }
 val LocalCompact = compositionLocalOf { false }
 val LocalAnimIntensity = compositionLocalOf { 0 } // 0=Standard, 1=Subtle, 2=Off
+val LocalDotMatrix = compositionLocalOf { false }
+
+@Composable
+fun displayHeadingStyle(sizeSp: Float = 24f): TextStyle {
+    val dot = LocalDotMatrix.current
+    return if (dot) {
+        TextStyle(fontFamily = FontFamily.Monospace, fontSize = (sizeSp - 2f).sp, letterSpacing = 1.6.sp)
+    } else {
+        TextStyle(fontSize = sizeSp.sp, letterSpacing = (-0.3).sp)
+    }
+}
 
 @Composable
 fun Panel(

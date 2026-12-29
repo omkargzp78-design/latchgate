@@ -57,6 +57,7 @@ fun SettingsHubSheet(
     onSetPref: ((String, Any) -> Unit)? = null,
     onOpenPrivacy: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenDiagnostics: () -> Unit = {},
     onReplayIntro: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -154,14 +155,36 @@ fun SettingsHubSheet(
                 Text("Haptic feedback", color = SecondaryText, fontSize = 13.sp)
                 Choices(listOf("Standard", "Light", "Off"), prefs.number("haptics").toInt(), accent) { set("haptics", it) }
                 SettingsToggle("Compact card density", prefs.on("compactLayout")) { set("compactLayout", it) }
+                SettingsToggle("Dot-matrix headings (Nothing OS style)", prefs.on("dotMatrix")) { set("dotMatrix", it) }
                 SettingsToggle("Reduced motion", prefs.on("reduced")) { set("reduced", it) }
+                var nameDraft by remember(prefs.extra) { mutableStateOf(prefs.option("userName")) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(nameDraft, { nameDraft = it.take(28) }, label = { Text("Greeting name (optional)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedButton({ set("userName", nameDraft.trim()) }, border = HairlineStrong) { Text("Save", color = accent) }
+                }
             }
 
             SectionHeader("Today dashboard")
             Panel(color = CardElevated) {
                 val order = remember(prefs.extra) { prefs.todayOrder() }
-                val secLabels = mapOf("score" to "Daily Focus Score", "focus" to "Focus Timer", "garden" to "Garden / Study / Badges", "habits" to "Today’s Habits")
-                val visKeys = mapOf("score" to "showScore", "focus" to "showFocus", "garden" to "showGarden", "habits" to "showHabits")
+                val secLabels = mapOf(
+                    "score" to "Focus Score ring",
+                    "stats" to "Focus & Habits tiles",
+                    "space" to "Active Focus Space",
+                    "focus" to "Start Focus button",
+                    "briefing" to "Morning Briefing / Reflection",
+                    "habits" to "Today’s Routine",
+                    "garden" to "Garden / Study / Badges"
+                )
+                val visKeys = mapOf(
+                    "score" to "showScore",
+                    "stats" to "showStats",
+                    "space" to "showSpace",
+                    "focus" to "showFocus",
+                    "briefing" to "showBriefing",
+                    "habits" to "showHabits",
+                    "garden" to "showGarden"
+                )
                 order.forEachIndexed { idx, key ->
                     val visKey = visKeys[key] ?: return@forEachIndexed
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -274,15 +297,17 @@ fun SettingsHubSheet(
                 }
             }
 
-            // 10. About LatchGate
+            // 10. About & Diagnostics
             SectionHeader("About LatchGate")
             Panel(color = CardElevated) {
                 Text("LatchGate v$appVersion", fontWeight = FontWeight.Bold)
                 Text(
-                    "LatchGate v$appVersion\n" +
-                        "• Zero internet & zero network permissions\n• SQLCipher database + Android Keystore Tink vault\n• Room schema v5 (non-destructive upgrades)\n• No telemetry, ads, cloud backups or Device Admin",
+                    "• Zero internet & zero network permissions\n• SQLCipher database + Android Keystore Tink vault\n• Room schema v6 (non-destructive upgrades)\n• No telemetry, ads, cloud backups or Device Admin",
                     color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp
                 )
+                OutlinedButton(onOpenDiagnostics, Modifier.fillMaxWidth(), border = HairlineStrong) {
+                    Text("Open Diagnostics & recovery", color = accent)
+                }
             }
         }
     }

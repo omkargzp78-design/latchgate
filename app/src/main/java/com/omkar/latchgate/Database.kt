@@ -125,6 +125,50 @@ data class IntentionEntry(
     val timestamp: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "focus_spaces")
+data class FocusSpace(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo(defaultValue = "'book'") val iconKey: String = "book",
+    @ColumnInfo(defaultValue = "0") val colorIndex: Int = 0,
+    @ColumnInfo(defaultValue = "50") val focusMinutes: Int = 50,
+    @ColumnInfo(defaultValue = "1") val sentenceGateEnabled: Int = 1,
+    @ColumnInfo(defaultValue = "0") val scheduleEnabled: Int = 0,
+    @ColumnInfo(defaultValue = "960") val startMinute: Int = 960,
+    @ColumnInfo(defaultValue = "1200") val endMinute: Int = 1200,
+    @ColumnInfo(defaultValue = "127") val daysMask: Int = 127,
+    @ColumnInfo(defaultValue = "''") val appPolicies: String = "",
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0
+)
+
+@Entity(tableName = "habit_chains")
+data class HabitChain(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo(defaultValue = "'sun'") val iconKey: String = "sun",
+    @ColumnInfo(defaultValue = "0") val colorIndex: Int = 0,
+    @ColumnInfo(defaultValue = "''") val habitIdsCsv: String = "",
+    @ColumnInfo(defaultValue = "'MORNING'") val period: String = "MORNING"
+)
+
+@Entity(tableName = "distraction_journal", indices = [Index("timestamp")])
+data class DistractionThought(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    @ColumnInfo(defaultValue = "''") val sessionLabel: String = "",
+    @ColumnInfo(defaultValue = "0") val resolved: Int = 0,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "daily_reflections")
+data class DailyReflection(
+    @PrimaryKey val dateKey: String,
+    @ColumnInfo(defaultValue = "''") val wins: String = "",
+    @ColumnInfo(defaultValue = "''") val distractions: String = "",
+    @ColumnInfo(defaultValue = "2") val mood: Int = 2,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "token_ledger")
 data class Entry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -206,6 +250,16 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `focus_spaces` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `iconKey` TEXT NOT NULL DEFAULT 'book', `colorIndex` INTEGER NOT NULL DEFAULT 0, `focusMinutes` INTEGER NOT NULL DEFAULT 50, `sentenceGateEnabled` INTEGER NOT NULL DEFAULT 1, `scheduleEnabled` INTEGER NOT NULL DEFAULT 0, `startMinute` INTEGER NOT NULL DEFAULT 960, `endMinute` INTEGER NOT NULL DEFAULT 1200, `daysMask` INTEGER NOT NULL DEFAULT 127, `appPolicies` TEXT NOT NULL DEFAULT '', `sortOrder` INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `habit_chains` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `iconKey` TEXT NOT NULL DEFAULT 'sun', `colorIndex` INTEGER NOT NULL DEFAULT 0, `habitIdsCsv` TEXT NOT NULL DEFAULT '', `period` TEXT NOT NULL DEFAULT 'MORNING')")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `distraction_journal` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `text` TEXT NOT NULL, `sessionLabel` TEXT NOT NULL DEFAULT '', `resolved` INTEGER NOT NULL DEFAULT 0, `timestamp` INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_distraction_journal_timestamp` ON `distraction_journal` (`timestamp`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `daily_reflections` (`dateKey` TEXT NOT NULL, `wins` TEXT NOT NULL DEFAULT '', `distractions` TEXT NOT NULL DEFAULT '', `mood` INTEGER NOT NULL DEFAULT 2, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`dateKey`))")
+    }
+}
+
 private fun localDateKey(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toString()
 
@@ -267,6 +321,23 @@ interface GateDao {
     @Query("DELETE FROM intentions_log") suspend fun clearAllIntentions()
     @Query("DELETE FROM intentions_log WHERE timestamp < :beforeMs") suspend fun pruneIntentionsBefore(beforeMs: Long): Int
     @Query("SELECT COUNT(*) FROM intentions_log") suspend fun countIntentions(): Int
+    @Query("SELECT * FROM focus_spaces ORDER BY sortOrder ASC, id ASC") fun focusSpaces(): Flow<List<FocusSpace>>
+    @Query("SELECT * FROM focus_spaces ORDER BY sortOrder ASC, id ASC") suspend fun allFocusSpaces(): List<FocusSpace>
+    @Upsert suspend fun saveSpace(space: FocusSpace): Long
+    @Query("DELETE FROM focus_spaces WHERE id=:id") suspend fun removeSpace(id: Long)
+    @Query("SELECT * FROM habit_chains ORDER BY id ASC") fun habitChains(): Flow<List<HabitChain>>
+    @Query("SELECT * FROM habit_chains ORDER BY id ASC") suspend fun allHabitChains(): List<HabitChain>
+    @Upsert suspend fun saveChain(chain: HabitChain): Long
+    @Query("DELETE FROM habit_chains WHERE id=:id") suspend fun removeChain(id: Long)
+    @Query("SELECT * FROM distraction_journal ORDER BY timestamp DESC") fun distractionJournal(): Flow<List<DistractionThought>>
+    @Query("SELECT * FROM distraction_journal ORDER BY timestamp DESC") suspend fun allDistractions(): List<DistractionThought>
+    @Insert suspend fun addDistraction(thought: DistractionThought): Long
+    @Query("UPDATE distraction_journal SET resolved=:resolved WHERE id=:id") suspend fun setDistractionResolved(id: Long, resolved: Int)
+    @Query("DELETE FROM distraction_journal WHERE id=:id") suspend fun removeDistraction(id: Long)
+    @Query("DELETE FROM distraction_journal") suspend fun clearDistractions()
+    @Query("SELECT * FROM daily_reflections ORDER BY dateKey DESC") fun dailyReflections(): Flow<List<DailyReflection>>
+    @Query("SELECT * FROM daily_reflections ORDER BY dateKey DESC") suspend fun allReflections(): List<DailyReflection>
+    @Upsert suspend fun saveReflection(reflection: DailyReflection)
     @Query("SELECT EXISTS(SELECT 1 FROM token_ledger WHERE reason=:reason)") suspend fun rewarded(reason: String): Boolean
     @Query("DELETE FROM habits WHERE id=:id") suspend fun remove(id: Long)
     @Query("DELETE FROM reward_groups WHERE id=:id") suspend fun removeGroup(id: Long)
@@ -316,6 +387,10 @@ interface GateDao {
     @Query("DELETE FROM study_subjects") suspend fun wipeSubjects()
     @Query("DELETE FROM app_budgets") suspend fun wipeBudgets()
     @Query("DELETE FROM intentions_log") suspend fun wipeIntentions()
+    @Query("DELETE FROM focus_spaces") suspend fun wipeSpaces()
+    @Query("DELETE FROM habit_chains") suspend fun wipeChains()
+    @Query("DELETE FROM distraction_journal") suspend fun wipeJournal()
+    @Query("DELETE FROM daily_reflections") suspend fun wipeReflections()
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun recordCompletion(completion: HabitCompletion)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun recordFocusSession(session: FocusSession)
@@ -338,6 +413,10 @@ interface GateDao {
     @Insert suspend fun insertAllSubjects(rows: List<StudySubject>)
     @Insert suspend fun insertAllBudgets(rows: List<AppBudget>)
     @Insert suspend fun insertAllIntentions(rows: List<IntentionEntry>)
+    @Insert suspend fun insertAllSpaces(rows: List<FocusSpace>)
+    @Insert suspend fun insertAllChains(rows: List<HabitChain>)
+    @Insert suspend fun insertAllJournal(rows: List<DistractionThought>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAllReflections(rows: List<DailyReflection>)
 
     @Transaction
     suspend fun deleteSubjectAndDetach(subjectId: Long) {
@@ -473,7 +552,11 @@ interface GateDao {
         impulses: List<Impulse>,
         subjects: List<StudySubject> = emptyList(),
         budgets: List<AppBudget> = emptyList(),
-        intentions: List<IntentionEntry> = emptyList()
+        intentions: List<IntentionEntry> = emptyList(),
+        spaces: List<FocusSpace> = emptyList(),
+        chains: List<HabitChain> = emptyList(),
+        journal: List<DistractionThought> = emptyList(),
+        reflections: List<DailyReflection> = emptyList()
     ) {
         wipeHabits()
         wipeGroups()
@@ -486,6 +569,10 @@ interface GateDao {
         wipeSubjects()
         wipeBudgets()
         wipeIntentions()
+        wipeSpaces()
+        wipeChains()
+        wipeJournal()
+        wipeReflections()
         if (groups.isNotEmpty()) insertAllGroups(groups)
         if (habits.isNotEmpty()) insertAllHabits(habits)
         if (reminders.isNotEmpty()) insertAllReminders(reminders)
@@ -497,6 +584,10 @@ interface GateDao {
         if (impulses.isNotEmpty()) insertAllImpulses(impulses)
         if (budgets.isNotEmpty()) insertAllBudgets(budgets)
         if (intentions.isNotEmpty()) insertAllIntentions(intentions)
+        if (spaces.isNotEmpty()) insertAllSpaces(spaces)
+        if (chains.isNotEmpty()) insertAllChains(chains)
+        if (journal.isNotEmpty()) insertAllJournal(journal)
+        if (reflections.isNotEmpty()) insertAllReflections(reflections)
     }
 
     @Transaction
@@ -524,9 +615,10 @@ interface GateDao {
     entities = [
         Habit::class, RewardGroup::class, HabitReminder::class, HabitCompletion::class,
         FocusSession::class, StudySubject::class, AppBudget::class, IntentionEntry::class,
+        FocusSpace::class, HabitChain::class, DistractionThought::class, DailyReflection::class,
         Entry::class, Rule::class, Impulse::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class GateDatabase : RoomDatabase() {

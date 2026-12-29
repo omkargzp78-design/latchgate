@@ -1,0 +1,41 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_focus_25"
+        android:enabled="true"
+        android:icon="@drawable/latch"
+        android:shortcutShortLabel="@string/shortcut_focus_25_short"
+        android:shortcutLongLabel="@string/shortcut_focus_25_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.omkar.latchgate"
+            android:targetClass="com.omkar.latchgate.MainActivity">
+            <extra android:name="open_deep_focus" android:value="true"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="focus_spaces"
+        android:enabled="true"
+        android:icon="@drawable/latch"
+        android:shortcutShortLabel="@string/shortcut_spaces_short"
+        android:shortcutLongLabel="@string/shortcut_spaces_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.omkar.latchgate"
+            android:targetClass="com.omkar.latchgate.MainActivity">
+            <extra android:name="open_sheet" android:value="spaces"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="distraction_journal"
+        android:enabled="true"
+        android:icon="@drawable/latch"
+        android:shortcutShortLabel="@string/shortcut_journal_short"
+        android:shortcutLongLabel="@string/shortcut_journal_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.omkar.latchgate"
+            android:targetClass="com.omkar.latchgate.MainActivity">
+            <extra android:name="open_sheet" android:value="journal"/>
+        </intent>
+    </shortcut>
+</shortcuts>

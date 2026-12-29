@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0-beta.9](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.9)
+
+Android version code 9.
+
+- Add flagship **Focus Spaces** (`Study Mode`, `Sleep Mode`, `Personal`, `School`, and custom spaces) with per-space icons, colors, default focus timers, Sentence Gate toggle, overnight-safe weekday schedules, manual overrides, and per-app rules (`Shielded`, `Educational use`, `30 min limit`, `Free`) integrated directly into `Monitor`.
+- Redesign **Today** screen inspired by Nothing OS, Linear, and Apple Health: greeting with optional name, subtle ambient OLED glow, centered interactive Focus Score ring with weekly delta, 2-column `Deep Focus` / `Habits` stat tiles, Active Space card, prominent `Start Focus Session` CTA, swipe-to-complete & long-press routine rows, and collapsible Morning Briefing / Evening Reflection card — every section rearrangeable and optional.
+- Add optional **Nothing OS-inspired dot-matrix headings** toggle (`Settings → Appearance`).
+- Add **Morning Briefing**, **Evening Reflection** (`daily_reflections`), **Focus Timeline**, **7×24 App Launch Heatmap**, **Habit Chains** (ordered morning/evening/custom routines), **Distraction Journal** (accessible directly inside Deep Focus), **Monthly Wrapped** (shareable on-device `1080×1350` PNG), and offline **Smart Suggestions**.
+- Add static **Home Screen Launcher Shortcuts** (`Focus`, `Spaces`, `Journal`) via `res/xml/shortcuts.xml`.
+- Upgrade **Onboarding** (`<60s` setup with animated logo reveal, optional name/goals, accent color preview, starter Focus Spaces, 1-tap first habit, live interactive sentence gate demo, and individually explained skippable permissions).
+- Add in-app **Diagnostics & recovery** page (`Settings → About`) reporting Room `v6`, DB size, display refresh rate Hz, service/permission health with one-tap recovery links, and zero-network verification.
+- Add Room `v5 → v6` migration (preserving `v1`–`v5` upgrade paths) and `.latchgate` backup format `v3` backward-compatible with Beta 7 (`v1`) and Beta 8 (`v2`).
+
 ## [1.0.0-beta.8](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.8)
 
 Android version code 8.

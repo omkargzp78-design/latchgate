@@ -18,9 +18,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,6 +94,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Today(
     repo: Repository,
@@ -105,33 +109,38 @@ fun Today(
     groups: List<RewardGroup> = emptyList(),
     onOpenSettings: () -> Unit = {},
     scoreResult: FocusScoreResult? = null,
+    scoreDeltaWeek: Int? = null,
+    focusMinutesToday: Int = 0,
+    activeSpace: SpaceScheduleInput? = null,
+    briefing: MorningBriefingData? = null,
     onOpenScore: () -> Unit = {},
+    onOpenSpaces: () -> Unit = {},
+    onOpenBriefing: () -> Unit = {},
+    onOpenReflection: () -> Unit = {},
+    onOpenTimeline: () -> Unit = {},
+    onOpenJournal: () -> Unit = {},
     onOpenGarden: () -> Unit = {},
     onOpenStudy: () -> Unit = {},
-    onOpenAchievements: () -> Unit = {}
+    onOpenAchievements: () -> Unit = {},
+    onOpenHabitTab: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val view = LocalView.current
     val accent = LocalAccent.current
     val reduced = LocalReducedMotion.current
+    val hourNow = remember(now) { Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).hour }
+    val greeting = remember(hourNow, p.extra) { greetingForHour(hourNow, p.option("userName")) }
 
     val scheduledHabits = remember(habits, today) { habits.filter { scheduledOn(it.daysMask, today) } }
     val offTodayHabits = remember(habits, today) { habits.filter { !scheduledOn(it.daysMask, today) } }
     val done = scheduledHabits.count { it.isCompletedToday }
     val targetCount = scheduledHabits.size
-    val progressTarget = if (targetCount == 0) {
-        if (habits.isEmpty()) 0f else 1f
-    } else done.toFloat() / targetCount.toFloat()
-    val progress by animateFloatAsState(progressTarget, if (reduced) snap() else motion, label = "habits")
-
     val datesByHabit = remember(completions) {
         completions.mapNotNull { c -> parseDateKey(c.dateKey)?.let { c.habitId to it } }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, list) -> list.toSet() }
     }
-
-    // Preserve Beta 4 continuity: overall streak counts days with a reward OR a logged habit completion.
     val activeDays = remember(ledger, completions) {
         val rewardDays = ledger.filter { it.deltaPasses > 0 }.map {
             Instant.ofEpochMilli(it.timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -143,104 +152,161 @@ fun Today(
 
     val quickSeconds = ((p.number("end") - now + 999) / 1000).coerceAtLeast(0)
     val pomo = remember(p.extra) { p.pomodoro() }
-    val pomoSeconds = (pomo.remainingMillis(now) + 999) / 1000
-    val left = scheduledHabits.filter { !it.isCompletedToday && it.category in listOf(Category.GOOD_APP, Category.FOCUS_TIMER) }
-        .minOfOrNull { it.targetValue - it.currentValue }
+    val anyFocusActive = quickSeconds > 0 || pomo.isActive
 
-    val focusPulse = if (!reduced && (quickSeconds > 0 || (pomo.isActive && !pomo.isPaused))) {
-        val transition = rememberInfiniteTransition(label = "ringPulse")
-        transition.animateFloat(
-            initialValue = 0.05f,
-            targetValue = 0.13f,
-            animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Reverse),
-            label = "halo"
-        ).value
-    } else 0.07f
-
-    Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(246.dp)) {
-            val s = 13.dp.toPx()
-            drawCircle(Brush.radialGradient(listOf(Color.Transparent, accent.copy(focusPulse), Color.Transparent), radius = size.width / 2))
-            val rect = Size(size.width - 3 * s, size.height - 3 * s)
-            val offset = Offset(1.5f * s, 1.5f * s)
-            drawArc(accent.copy(alpha = 0.12f), -90f, 360f, false, offset, rect, style = Stroke(s))
-            for (halo in 1..3) {
-                drawArc(
-                    accent.copy(alpha = 0.05f * (if (progress > 0f) 1f else 0f)),
-                    -90f, 360f * progress, false, offset, rect,
-                    style = Stroke(s + halo * 6.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-            drawArc(accent, -90f, 360f * progress, false, offset, rect, style = Stroke(s, cap = StrokeCap.Round))
+    // Hero greeting with subtle ambient accent wash
+    Box(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(accent.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(size.width * 0.5f, 0f),
+                    radius = size.width * 0.65f
+                ),
+                radius = size.width * 0.65f,
+                center = Offset(size.width * 0.5f, 0f)
+            )
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(greeting, style = displayHeadingStyle(26f), fontWeight = FontWeight.Bold, color = Primary)
             Text(
-                when {
-                    habits.isEmpty() -> "Ready"
-                    targetCount == 0 -> "Rest"
-                    else -> "$done / $targetCount"
-                },
-                style = Counter,
-                fontSize = 34.sp
-            )
-            Text(
-                when {
-                    habits.isEmpty() -> "Start a focus"
-                    targetCount == 0 -> "No habits today"
-                    else -> "Habits"
-                },
-                color = SecondaryText
-            )
-            Badge("${streak}d streak", if (streak > 0) accent else SecondaryText)
-            Text(
-                when {
-                    pomo.isActive -> {
-                        val phaseName = when (pomo.phase) {
-                            FocusPhase.FOCUS -> "Focus"
-                            FocusPhase.SHORT_BREAK -> "Break"
-                            else -> "Long break"
-                        }
-                        "$phaseName · ${(pomoSeconds + 59) / 60}m left"
-                    }
-                    quickSeconds > 0 -> "Focus · ${(quickSeconds + 59) / 60}m left"
-                    left != null -> "Next target · ${left}m left"
-                    else -> "Earn a pass below"
-                },
-                fontSize = 12.sp,
-                color = Muted
+                if (activeSpace != null) "${activeSpace.name} active · Stay intentional"
+                else "Ready for another productive day?",
+                color = SecondaryText, fontSize = 14.sp
             )
         }
     }
 
     val order = remember(p.extra) { p.todayOrder() }
     val showScore = p.option("scoreEnabled") != "false" && p.sectionVisible("showScore")
+    val showStats = p.sectionVisible("showStats")
+    val showSpace = p.sectionVisible("showSpace")
     val showFocus = p.sectionVisible("showFocus")
+    val showBriefing = p.sectionVisible("showBriefing")
     val showHabits = p.sectionVisible("showHabits")
     val showGarden = p.sectionVisible("showGarden")
     val showAch = p.option("achievementsEnabled") != "false"
+    var briefingExpanded by rememberSaveable { mutableStateOf(false) }
+    var focusExpanded by rememberSaveable { mutableStateOf(false) }
 
     order.forEach { sec ->
         when (sec) {
-            "score" -> if (showScore) DailyFocusScoreCard(scoreResult, onOpenScore)
-            "focus" -> if (showFocus) FocusCard(repo, habits, p, now, onOpenDeepFocus)
+            "score" -> if (showScore) {
+                val targetArc = ((scoreResult?.score ?: 0) / 100f).coerceIn(0f, 1f)
+                val arc by animateFloatAsState(targetArc, if (reduced) snap() else motion, label = "heroScore")
+                Panel(modifier = Modifier.clickable { view.pulse(Feedback.Tick); onOpenScore() }) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(144.dp), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val s = 11.dp.toPx()
+                                drawCircle(Brush.radialGradient(listOf(Color.Transparent, accent.copy(0.08f), Color.Transparent), radius = size.width / 2))
+                                val rect = Size(size.width - 2.6f * s, size.height - 2.6f * s)
+                                val offset = Offset(1.3f * s, 1.3f * s)
+                                drawArc(accent.copy(alpha = 0.13f), -90f, 360f, false, offset, rect, style = Stroke(s))
+                                if (scoreResult != null) {
+                                    drawArc(accent, -90f, 360f * arc, false, offset, rect, style = Stroke(s, cap = StrokeCap.Round))
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(scoreResult?.score?.toString() ?: "—", style = Counter, fontSize = 38.sp, fontWeight = FontWeight.Bold, color = Primary)
+                                Text("Focus Score", color = SecondaryText, fontSize = 11.sp)
+                            }
+                        }
+                        Text(
+                            when {
+                                scoreDeltaWeek != null && scoreDeltaWeek > 0 -> "↑ $scoreDeltaWeek points vs last week"
+                                scoreDeltaWeek != null && scoreDeltaWeek < 0 -> "↓ ${-scoreDeltaWeek} points vs last week"
+                                streak > 0 -> "${streak}d streak · Tap for breakdown"
+                                else -> "Tap for score breakdown"
+                            },
+                            color = if ((scoreDeltaWeek ?: 0) > 0 || streak > 0) accent else Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+            "stats" -> if (showStats) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Panel(Modifier.weight(1f).clickable { view.pulse(Feedback.Tick); onOpenTimeline() }) {
+                        Text(formatMinutesCompact(focusMinutesToday), style = Counter, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = accent)
+                        Text("Deep Focus", color = SecondaryText, fontSize = 12.sp)
+                    }
+                    Panel(Modifier.weight(1f).clickable { view.pulse(Feedback.Tick); onOpenHabitTab() }) {
+                        Text(if (targetCount == 0) "Rest" else "$done / $targetCount", style = Counter, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Primary)
+                        Text("Habits", color = SecondaryText, fontSize = 12.sp)
+                    }
+                }
+            }
+            "space" -> if (showSpace) {
+                Text("ACTIVE SPACE", Modifier.padding(top = 10.dp, bottom = 2.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Muted)
+                val spCol = activeSpace?.let { habitColor(it.colorIndex) } ?: accent
+                Panel(
+                    modifier = Modifier.clickable { view.pulse(Feedback.Tick); onOpenSpaces() },
+                    border = if (activeSpace != null) BorderStroke(1.dp, spCol.copy(alpha = 0.45f)) else Hairline
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HabitIconBadge(habitIcon(activeSpace?.iconKey ?: "timer"), spCol, activeSpace != null, size = 38.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(activeSpace?.name ?: "No active space", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                activeSpace?.let { "${shieldedCount(it.appPolicies)} apps shielded" + if (it.focusMinutes > 0) " · ${it.focusMinutes}m timer" else "" }
+                                    ?: "Tap to configure Study, Sleep & Personal",
+                                color = Muted, fontSize = 12.sp
+                            )
+                        }
+                        Text("›", color = Muted, fontSize = 22.sp)
+                    }
+                }
+            }
+            "focus" -> if (showFocus) {
+                if (anyFocusActive || focusExpanded) {
+                    FocusCard(repo, habits, p, now, onOpenDeepFocus)
+                } else {
+                    val ctaMins = activeSpace?.focusMinutes?.takeIf { it > 0 } ?: 25
+                    Button(
+                        onClick = { view.pulse(Feedback.Tick); focusExpanded = true },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black)
+                    ) {
+                        Text("▶   Start Focus Session (${ctaMins}m)", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            "briefing" -> if (showBriefing && briefing != null) {
+                val isEvening = hourNow >= 18
+                Panel(modifier = Modifier.clickable { briefingExpanded = !briefingExpanded }) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (isEvening) "Evening Reflection" else "Morning Briefing", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(briefing.headline, color = SecondaryText, fontSize = 12.sp)
+                        }
+                        Text(if (briefingExpanded) "▴" else "▾", color = Muted)
+                    }
+                    AnimatedVisibility(visible = briefingExpanded) {
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onOpenBriefing, Modifier.weight(1f), border = HairlineStrong) { Text("Briefing", color = accent, fontSize = 12.sp) }
+                            OutlinedButton(onOpenReflection, Modifier.weight(1f), border = HairlineStrong) { Text("Reflect", color = Primary, fontSize = 12.sp) }
+                            OutlinedButton(onOpenJournal, Modifier.weight(1f), border = HairlineStrong) { Text("Journal", color = SecondaryText, fontSize = 12.sp) }
+                        }
+                    }
+                }
+            }
             "garden" -> if (showGarden || showAch) {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (showGarden) OutlinedButton(onOpenGarden, Modifier.weight(1f), border = HairlineStrong) {
-                        Text("Garden", color = accent, fontSize = 12.sp)
-                    }
-                    OutlinedButton(onOpenStudy, Modifier.weight(1f), border = HairlineStrong) {
-                        Text("Study", color = Primary, fontSize = 12.sp)
-                    }
-                    if (showAch) OutlinedButton(onOpenAchievements, Modifier.weight(1f), border = HairlineStrong) {
-                        Text("Badges", color = SecondaryText, fontSize = 12.sp)
-                    }
+                    if (showGarden) OutlinedButton(onOpenGarden, Modifier.weight(1f), border = HairlineStrong) { Text("Garden", color = accent, fontSize = 12.sp) }
+                    OutlinedButton(onOpenStudy, Modifier.weight(1f), border = HairlineStrong) { Text("Study", color = Primary, fontSize = 12.sp) }
+                    if (showAch) OutlinedButton(onOpenAchievements, Modifier.weight(1f), border = HairlineStrong) { Text("Badges", color = SecondaryText, fontSize = 12.sp) }
                 }
             }
             "habits" -> if (showHabits) {
-                Text("TODAY’S HABITS", Modifier.padding(top = 15.dp, bottom = 4.dp), fontSize = 13.sp, color = Muted)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("TODAY’S ROUTINE", Modifier.weight(1f), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Muted)
+                    Text("Swipe → to complete", color = Muted.copy(alpha = 0.7f), fontSize = 10.sp)
+                }
                 if (habits.isEmpty()) {
                     Panel { Text("Add your first daily goal in Habits.", color = SecondaryText) }
                 } else if (scheduledHabits.isEmpty()) {
@@ -254,10 +320,11 @@ fun Today(
                         val groupLabel = remember(groups, h.ruleGroupId) {
                             h.ruleGroupId?.let { gid -> groups.find { it.id == gid }?.name ?: "Group" }
                         }
-                        TodayHabitCard(h, hStreak.current, groupLabel, quickSeconds > 0 || pomo.isActive, accent, reduced) {
+                        var swipeOffset by remember { mutableFloatStateOf(0f) }
+                        fun completeHabit() {
                             scope.launch {
                                 when (h.category) {
-                                    Category.FOCUS_TIMER -> if (quickSeconds == 0L && !pomo.isActive) {
+                                    Category.FOCUS_TIMER -> if (!anyFocusActive) {
                                         repo.focus(ctx, h)
                                         view.pulse(Feedback.Confirm)
                                     }
@@ -270,6 +337,31 @@ fun Today(
                                     }
                                 }
                             }
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { translationX = swipeOffset }
+                                .pointerInput(h.id, h.isCompletedToday) {
+                                    if (!h.isCompletedToday) {
+                                        detectHorizontalDragGestures(
+                                            onDragEnd = {
+                                                if (swipeOffset > 120f) completeHabit()
+                                                swipeOffset = 0f
+                                            },
+                                            onDragCancel = { swipeOffset = 0f },
+                                            onHorizontalDrag = { _, delta ->
+                                                swipeOffset = (swipeOffset + delta).coerceIn(0f, 180f)
+                                            }
+                                        )
+                                    }
+                                }
+                                .combinedClickable(
+                                    onClick = { if (!h.isCompletedToday) completeHabit() },
+                                    onLongClick = { view.pulse(Feedback.Tick); onOpenHabitTab() }
+                                )
+                        ) {
+                            TodayHabitCard(h, hStreak.current, groupLabel, anyFocusActive, accent, reduced) { completeHabit() }
                         }
                     }
                 }
@@ -300,10 +392,10 @@ fun Today(
                         val groupLabel = remember(groups, h.ruleGroupId) {
                             h.ruleGroupId?.let { gid -> groups.find { it.id == gid }?.name ?: "Group" }
                         }
-                        TodayHabitCard(h, hStreak.current, groupLabel, quickSeconds > 0 || pomo.isActive, accent, reduced) {
+                        TodayHabitCard(h, hStreak.current, groupLabel, anyFocusActive, accent, reduced) {
                             scope.launch {
                                 when (h.category) {
-                                    Category.FOCUS_TIMER -> if (quickSeconds == 0L && !pomo.isActive) repo.focus(ctx, h)
+                                    Category.FOCUS_TIMER -> if (!anyFocusActive) repo.focus(ctx, h)
                                     Category.GOOD_APP -> ctx.packageManager.getLaunchIntentForPackage(h.targetPackageName.orEmpty())?.let { ctx.startActivity(it) }
                                     else -> if (repo.dao.advance(h.id, null, dayStart(today))) {
                                         view.pulse(Feedback.Confirm)
@@ -407,7 +499,8 @@ fun Habits(
     nfcState: NfcAvailability = NfcAvailability.NOT_SUPPORTED,
     scanningTagActive: Boolean = false,
     onRequestNfcScan: ((String) -> Unit) -> Unit = {},
-    onCancelNfcScan: () -> Unit = {}
+    onCancelNfcScan: () -> Unit = {},
+    onOpenChains: () -> Unit = {}
 ) {
     val accent = LocalAccent.current
     val view = LocalView.current
@@ -437,6 +530,9 @@ fun Habits(
     }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        if (!reordering) {
+            OutlinedButton(onOpenChains, border = HairlineStrong) { Text("Chains", color = SecondaryText) }
+        }
         if (filter == 0 && habits.size >= 2) {
             OutlinedButton(
                 onClick = { view.pulse(Feedback.Tick); reordering = !reordering },
