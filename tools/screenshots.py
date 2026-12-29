@@ -221,6 +221,7 @@ try:
     reveal("Floating countdown pill")
     switch_on("Floating countdown pill")
     switch_on("Ask why before entry")
+    capture("settings_shields")
     reveal("Open Privacy & Data")
     tap("Open Privacy & Data")
     check_text("Privacy & Data")
@@ -231,14 +232,25 @@ try:
     capture("backup")
     tap("Done")
     tap("Shields")
+    adb("shell", "input", "swipe", "720", "650", "720", "1850", "300")
     switch_on("App monitoring")
     reveal("Clock")
     tap("Clock")
     tap("3s Bump")
     time.sleep(3)
     adb("shell","am","start","-a","android.intent.action.SHOW_ALARMS")
-    time.sleep(3)
-    check_text("Why are you opening this app?")
+    found_gate = False
+    for _ in range(10):
+        time.sleep(1.2)
+        cur_nodes = nodes_now()
+        if any(n.get("text") == "Why are you opening this app?" for n in cur_nodes):
+            found_gate = True
+            break
+    if not found_gate:
+        (out / "alarm_debug.png").write_bytes(adb("exec-out", "screencap", "-p"))
+        print("GATE DEBUG visible texts:", [n.get("text") for n in cur_nodes if n.get("text")])
+        print("GATE DEBUG monitor svc:", adb("shell", "dumpsys", "activity", "services", pkg).decode()[:2000])
+        raise AssertionError("Why are you opening this app?")
     tap("Take a break")
     time.sleep(4)
     tap("5m")

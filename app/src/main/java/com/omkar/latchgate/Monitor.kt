@@ -154,7 +154,7 @@ class Monitor : Service() {
                         cursor = now
                         lock.withLock { inspect(pkg ?: current) }
                     } else { clear(); cursor = System.currentTimeMillis() }
-                    delay(if (expires) 850L else 1200L)
+                    delay(if (expires) 850L else 1000L)
                 }
             }
         }
