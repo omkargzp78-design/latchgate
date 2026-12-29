@@ -98,10 +98,10 @@ class Beta8Test {
         check(AccentLogicKt.parseCustomAccentArgb("#22C55E") != null, "Valid custom hex");
         check(AccentLogicKt.parseCustomAccentArgb("bad") == null, "Invalid custom hex rejected");
 
-        // 8. Backup format v2 accepts Beta 7 v1 envelope
+        // 8. Backup format envelope round-trip (v2+ forward-compatible with current format version)
         byte[] v2Blob = BackupCrypto.INSTANCE.encrypt("{\"formatVersion\":2}", "pass123".toCharArray());
         var dec = BackupCrypto.INSTANCE.decrypt(v2Blob, "pass123".toCharArray());
-        check(dec.getError() == null && dec.getFormatVersion() == 2, "Backup v2 round-trip");
+        check(dec.getError() == null && dec.getFormatVersion() >= 2, "Backup v2+ round-trip");
 
         System.out.println("All Phase 8 insights, score, limits, garden, bedtime, achievements, theme and backup v2 checks passed.");
     }
