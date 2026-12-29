@@ -1,20 +1,29 @@
-param([ValidateSet('beta','stable','patch','minor','major')][string]$Bump='beta', [switch]$Apply)
+param([ValidateSet('beta','rc','stable','patch','minor','major')][string]$Bump='beta', [switch]$Apply)
 $ErrorActionPreference = 'Stop'
 $file = Join-Path $PSScriptRoot '../app/build.gradle.kts'
 $source = Get-Content $file -Raw
-$version = [regex]::Match($source, 'versionName = "(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?"')
+$version = [regex]::Match($source, 'versionName = "(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)\.(\d+))?"')
 $code = [regex]::Match($source, 'versionCode = (\d+)')
 if (!$version.Success -or !$code.Success) { throw 'Unrecognized Gradle version' }
-$major,$minor,$patch,$beta = 1..4 | ForEach-Object { [int]$version.Groups[$_].Value }
+$major,$minor,$patch = 1..3 | ForEach-Object { [int]$version.Groups[$_].Value }
+$channel = $version.Groups[4].Value
+$preNum = if ($version.Groups[5].Success) { [int]$version.Groups[5].Value } else { 0 }
 switch ($Bump) {
-    beta { if (!$beta) { $patch++ }; $beta++ }
-    stable { if (!$beta) { throw 'Already stable' }; $beta=0 }
-    patch { $patch++; $beta=0 }
-    minor { $minor++; $patch=0; $beta=0 }
-    major { $major++; $minor=0; $patch=0; $beta=0 }
+    beta {
+        if (!$channel) { $patch++; $preNum = 0 }
+        $channel = 'beta'; $preNum++
+    }
+    rc {
+        if ($channel -eq 'rc') { $preNum++ }
+        else { if (!$channel) { $patch++ }; $channel = 'rc'; $preNum = 1 }
+    }
+    stable { if (!$channel) { throw 'Already stable' }; $channel = ''; $preNum = 0 }
+    patch { $patch++; $channel = ''; $preNum = 0 }
+    minor { $minor++; $patch=0; $channel = ''; $preNum = 0 }
+    major { $major++; $minor=0; $patch=0; $channel = ''; $preNum = 0 }
 }
 $name = "$major.$minor.$patch"
-if ($beta) { $name += "-beta.$beta" }
+if ($channel) { $name += "-$channel.$preNum" }
 $next = 1 + [int]$code.Groups[1].Value
 Write-Output "v$name (Android version code $next)"
 if ($Apply) {

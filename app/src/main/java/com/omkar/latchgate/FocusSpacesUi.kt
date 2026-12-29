@@ -152,11 +152,11 @@ fun FocusSpacesSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            HabitIconBadge(habitIcon(sp.iconKey), col, isActive, size = 40.dp)
+                            HabitIconBadge(habitIcon(sp.iconKey), col, isActive, size = 40.dp, showCheckWhenCompleted = false)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(sp.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "$sCount app rules · " +
+                                    "$sCount app ${if (sCount == 1) "rule" else "rules"} · " +
                                         (if (sp.scheduleEnabled == 1) "${formatMinuteClock(sp.startMinute)}–${formatMinuteClock(sp.endMinute)} (${formatDays(sp.daysMask)})" else "Manual") +
                                         (if (sp.focusMinutes > 0) " · ${sp.focusMinutes}m timer" else " · Timer off"),
                                     color = Muted, fontSize = 11.sp

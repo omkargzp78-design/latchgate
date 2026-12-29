@@ -12,8 +12,8 @@ android {
         applicationId = "com.omkar.latchgate"
         minSdk = 28
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.0.0-beta.9"
+        versionCode = 10
+        versionName = "1.0.0"
     }
     buildTypes {
         release {

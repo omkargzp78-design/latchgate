@@ -42,6 +42,7 @@ object BackupCrypto {
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         } finally {
             spec.clearPassword()
+            password.fill('\u0000')
         }
     }
 

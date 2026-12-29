@@ -339,6 +339,8 @@ interface GateDao {
     @Query("SELECT * FROM daily_reflections ORDER BY dateKey DESC") suspend fun allReflections(): List<DailyReflection>
     @Upsert suspend fun saveReflection(reflection: DailyReflection)
     @Query("SELECT EXISTS(SELECT 1 FROM token_ledger WHERE reason=:reason)") suspend fun rewarded(reason: String): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM habit_completions WHERE habitId=:habitId AND dateKey=:dateKey)")
+    suspend fun completedOn(habitId: Long, dateKey: String): Boolean
     @Query("DELETE FROM habits WHERE id=:id") suspend fun remove(id: Long)
     @Query("DELETE FROM reward_groups WHERE id=:id") suspend fun removeGroup(id: Long)
     @Query("UPDATE habits SET ruleGroupId=NULL WHERE ruleGroupId=:groupId") suspend fun detachGroup(groupId: Long)
@@ -474,10 +476,11 @@ interface GateDao {
         val today = LocalDate.parse(dateKey)
         save(h.copy(currentValue = value, isCompletedToday = complete, lastSyncedAt = now))
         if (complete) {
+            val alreadyDoneToday = completedOn(id, dateKey)
             recordCompletion(HabitCompletion(habitId = id, dateKey = dateKey, completedAt = now))
             val groupId = h.ruleGroupId
             if (groupId == null) {
-                award("habit/$id/$day", h.rewardMinutes)
+                if (!alreadyDoneToday) award("habit/$id/$day", h.rewardMinutes)
             } else {
                 val group = rewardGroup(groupId)
                 val members = groupMembers(groupId)

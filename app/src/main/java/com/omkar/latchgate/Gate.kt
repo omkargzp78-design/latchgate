@@ -67,10 +67,16 @@ import androidx.core.widget.doAfterTextChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private val appIconCache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(64)
+
 @Composable
 fun AppIcon(pkg: String, gray: Boolean = false) {
     val ctx = LocalContext.current
-    val bitmap = remember(pkg) { runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(72, 72).asImageBitmap() }.getOrNull() }
+    val bitmap = remember(pkg) {
+        appIconCache.get(pkg) ?: runCatching {
+            ctx.packageManager.getApplicationIcon(pkg).toBitmap(72, 72).asImageBitmap()
+        }.getOrNull()?.also { appIconCache.put(pkg, it) }
+    }
     bitmap?.let {
         Image(
             it, null, Modifier.size(if (gray) 60.dp else 26.dp),

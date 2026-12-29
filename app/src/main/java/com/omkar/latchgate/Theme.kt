@@ -149,7 +149,8 @@ fun HabitIconBadge(
     icon: ImageVector,
     color: Color,
     completed: Boolean = false,
-    size: Dp = 40.dp
+    size: Dp = 40.dp,
+    showCheckWhenCompleted: Boolean = true
 ) {
     Box(
         Modifier
@@ -160,7 +161,7 @@ fun HabitIconBadge(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            if (completed) Glyphs.Check else icon,
+            if (completed && showCheckWhenCompleted) Glyphs.Check else icon,
             null,
             Modifier.size(size * 0.52f),
             tint = color

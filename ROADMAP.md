@@ -1,15 +1,17 @@
 # LatchGate roadmap
 
-These are development priorities. The [changelog](CHANGELOG.md) lists what has shipped.
+These are post-launch priorities. The [changelog](CHANGELOG.md) lists what has shipped.
 
-## Next checks
+## Immediate post-launch checks
 
-- Validate Beta 8 Smart Insights, Daily Focus Score, Smart App Limits, Focus Garden, Study Dashboard, Intentional App Opening reminders, Bedtime Mode overnight schedules, custom OLED accents, and live Beta 7 → Beta 8 SQLCipher upgrade on physical devices (including CMF Phone 1 / Android 15).
-- Wire live opt-in daily screen-time budget adherence directly into the Today Focus Score ring when Usage Access is active.
-- Review TalkBack labels, landscape layouts, and maximum font-scale layouts across all new sheets.
+- Execute the [CMF Phone 1 (Android 15) 7-day physical-device test plan](docs/CMF_PHONE_1_TEST_PLAN.md) covering real battery consumption, 120 Hz scrolling, cold-start timing, live beta upgrades, reboot recovery, overnight Doze, permission revocation, and NFC tags.
+- Wire live opt-in daily screen-time budget adherence directly into the Today Focus Score ring when Usage Access is active and budgets are set.
+- Verify TalkBack focus order, landscape spacing, and largest system font scale on real hardware.
 
-## Planned
+## Planned (v1.1+)
 
-- Stable `v1.0.0` graduation after physical-device verification completes.
+- Address any real-device feedback via `v1.0.x` patch releases (using `tools/Next-Version.ps1`).
+- Prepare Google Play and F-Droid submission artifacts once physical-device sign-off completes (see [docs/STORE_LISTING.md](docs/STORE_LISTING.md)).
+- Optional widget theme presets and expanded Habit Chain analytics.
 
-Proposals should keep personal data on the device, preserve the ability to leave a gate, and work without an account or network permissions.
+Proposals must keep personal data on the device, preserve immediate gate exits and Master Pause, and work without accounts or network permissions.

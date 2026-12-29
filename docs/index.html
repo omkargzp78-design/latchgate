@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LatchGate — Earn your time. Own your attention.</title>
+  <meta name="description" content="Offline-first, OLED-black Android app for habits, Focus Spaces, Deep Focus Pomodoro timers, and calm app gates. Zero internet permissions. No ads. No accounts.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/svg+xml" href="brand/latchgate-aperture-blue.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="nav-wrap">
+    <nav class="container nav" aria-label="Primary navigation">
+      <a class="brand" href="#top">
+        <img src="brand/latchgate-aperture-blue.svg" width="28" height="28" alt="" aria-hidden="true" style="border-radius:8px;border:1px solid #1C1C21">
+        <span>LatchGate</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#spaces">Focus Spaces</a>
+        <a href="#gallery">Screenshots</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#faq">FAQ</a>
+        <a class="pill-btn" href="https://github.com/omkargzp78-design/latchgate">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero container">
+      <div class="glow" aria-hidden="true"></div>
+      <p class="eyebrow">ANDROID 9+ · ZERO INTERNET PERMISSIONS · MIT OPEN SOURCE</p>
+      <h1>Earn your time.<br><span class="accent">Own your attention.</span></h1>
+      <p class="lead">
+        An offline, OLED-black focus and habit companion. Complete a habit or Pomodoro block to earn break passes,
+        switch Focus Spaces automatically, and pause calmly before opening distracting apps.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="https://github.com/omkargzp78-design/latchgate/releases/latest">Download Latest APK</a>
+        <a class="btn ghost" href="https://github.com/omkargzp78-design/latchgate/blob/main/CHANGELOG.md">Changelog</a>
+        <a class="btn ghost" href="https://github.com/omkargzp78-design/latchgate/blob/main/docs/INSTALLATION.md">Install Guide</a>
+      </div>
+      <ul class="trust-bar">
+        <li><strong>0</strong> network permissions</li>
+        <li><strong>0</strong> ads or trackers</li>
+        <li><strong>AES-256</strong> encrypted vault</li>
+        <li><strong>100%</strong> local &amp; free</li>
+      </ul>
+    </section>
+
+    <section id="features" class="section container">
+      <p class="section-label">BUILT FOR CALM FOCUS</p>
+      <h2>Everything you need. Nothing that harvests you.</h2>
+      <div class="grid-3">
+        <article class="card">
+          <h3>Today Dashboard &amp; Score</h3>
+          <p>Pure OLED hero with your live Daily Focus Score (30/30/25/15 reweighted transparently), Deep Focus minutes, Active Space, and swipe-to-complete routines — every section rearrangeable and optional.</p>
+        </article>
+        <article class="card">
+          <h3>Deep Focus &amp; Pomodoro</h3>
+          <p>Animated 1–180 minute countdowns that persist across restarts, live notification controls, completion haptics, reward deduplication, and an inline Distraction Journal.</p>
+        </article>
+        <article class="card">
+          <h3>Habits, Groups &amp; Chains</h3>
+          <p>Individual streaks, 12-week contribution heatmaps, weekday schedules, <em>Any X of Y</em> and <em>Complete all</em> reward groups, Habit Chains, optional read-only NFC check-ins, and WorkManager reminders.</p>
+        </article>
+        <article class="card">
+          <h3>Adaptive Gates &amp; Reality Checks</h3>
+          <p>Speed bumps, typing gates, intentional app-opening prompts, and local reality checks in gentle, direct, lighthearted, or custom tones. Master Pause and exit stay one tap away.</p>
+        </article>
+        <article class="card">
+          <h3>Insights, Garden &amp; Wrapped</h3>
+          <p>Focus Garden plants that never punish missed days, Study Dashboard subjects, 7×24 App Launch Heatmap, Weekly Report, and shareable on-device Monthly Wrapped PNGs.</p>
+        </article>
+        <article class="card">
+          <h3>6 OLED Widgets &amp; Tiles</h3>
+          <p>Daily Progress, Today's Habits, Focus Timer, Shield Status, Habit Calendar, and Pass Wallet — with Widget Privacy Mode plus Start Focus and Shields Quick Settings tiles.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="spaces" class="section container">
+      <p class="section-label">FLAGSHIP FEATURE</p>
+      <h2>Focus Spaces adapt to your day</h2>
+      <p class="muted">Switch between Study, Sleep, Personal, School, or custom spaces with per-app policies, focus timers, schedules, and instant manual overrides.</p>
+      <div class="space-tabs" role="tablist" aria-label="Focus Space presets">
+        <button class="tab active" role="tab" aria-selected="true" data-space="study">Study Mode</button>
+        <button class="tab" role="tab" aria-selected="false" data-space="sleep">Sleep Mode</button>
+        <button class="tab" role="tab" aria-selected="false" data-space="personal">Personal</button>
+        <button class="tab" role="tab" aria-selected="false" data-space="school">School</button>
+      </div>
+      <div class="card space-panel" id="spacePanel" aria-live="polite">
+        <div class="space-meta">
+          <strong id="spaceTitle">Study Mode</strong>
+          <span class="badge" id="spaceSchedule">Daily · 4:00 PM – 8:00 PM</span>
+        </div>
+        <div class="space-grid">
+          <div><span class="k">Instagram</span><span class="v" id="spIg">Shielded</span></div>
+          <div><span class="k">YouTube</span><span class="v" id="spYt">Educational use</span></div>
+          <div><span class="k">WhatsApp</span><span class="v" id="spWa">Free</span></div>
+          <div><span class="k">Focus timer</span><span class="v" id="spTimer">50 min</span></div>
+          <div><span class="k">Sentence gate</span><span class="v" id="spGate">Enabled</span></div>
+          <div><span class="k">Emergency access</span><span class="v accent">Always open</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gallery" class="section container">
+      <p class="section-label">REAL EMULATOR CAPTURES</p>
+      <h2>Designed for OLED screens</h2>
+      <p class="muted">Captured automatically from the signed Android release APK on Android 15 using a fictional sample habit.</p>
+      <div class="shot-strip">
+        <figure><img src="screenshots/v1-0-0/today.png" alt="LatchGate Today dashboard with Focus Score ring and Study Mode" loading="lazy"><figcaption>Today Dashboard</figcaption></figure>
+        <figure><img src="screenshots/v1-0-0/focus_spaces.png" alt="LatchGate Focus Spaces manager showing Study, Sleep, Personal and School" loading="lazy"><figcaption>Focus Spaces</figcaption></figure>
+        <figure><img src="screenshots/v1-0-0/habits.png" alt="LatchGate Habits screen with reward groups and Reading habit" loading="lazy"><figcaption>Habits &amp; Groups</figcaption></figure>
+        <figure><img src="screenshots/v1-0-0/focus_score.png" alt="LatchGate Daily Focus Score breakdown and 7-day history" loading="lazy"><figcaption>Focus Score</figcaption></figure>
+        <figure><img src="screenshots/v1-0-0/shields.png" alt="LatchGate Shields settings and short-form guard" loading="lazy"><figcaption>Shields</figcaption></figure>
+        <figure><img src="screenshots/v1-0-0/insights.png" alt="LatchGate Insights screen with heatmap and smart suggestions" loading="lazy"><figcaption>Insights</figcaption></figure>
+        <figure><img src="screenshots/v1-0-0/monthly_wrapped.png" alt="LatchGate Monthly Wrapped summary sheet" loading="lazy"><figcaption>Monthly Wrapped</figcaption></figure>
+        <figure><img src="screenshots/v1-0-0/diagnostics.png" alt="LatchGate Diagnostics and recovery screen" loading="lazy"><figcaption>Diagnostics</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="privacy" class="section container">
+      <p class="section-label">VERIFIABLE PRIVACY</p>
+      <h2>Zero internet. Zero trust required.</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Removed at build time</h3>
+          <p><code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> are stripped with <code>tools:node="remove"</code> and enforced by automated manifest checks before every release. Cloud backup is disabled (<code>allowBackup="false"</code>).</p>
+        </div>
+        <div class="card">
+          <h3>Encrypted end to end on your phone</h3>
+          <p>Your Room v6 database uses SQLCipher with a random 256-bit key wrapped by Android Keystore (Tink AEAD). Portable <code>.latchgate</code> backups use PBKDF2-HMAC-SHA256 (210k iterations) and AES-256-GCM via Android's file picker.</p>
+        </div>
+      </div>
+      <p class="muted privacy-links">
+        <a href="https://github.com/omkargzp78-design/latchgate/blob/main/PRIVACY.md">Read Privacy Policy →</a>
+        <a href="https://github.com/omkargzp78-design/latchgate/blob/main/SECURITY.md">Security Policy →</a>
+        <a href="https://github.com/omkargzp78-design/latchgate/blob/main/docs/ARCHITECTURE.md">Architecture →</a>
+      </p>
+    </section>
+
+    <section id="faq" class="section container">
+      <p class="section-label">FAQ</p>
+      <h2>Common questions</h2>
+      <div class="faq-list">
+        <details><summary>Is LatchGate free?</summary><p>Yes. LatchGate is MIT-licensed open-source software with no subscriptions, no ads, and no paid tiers.</p></details>
+        <details><summary>Can LatchGate ever lock me out of my phone?</summary><p>No. There is no Device Admin, no anti-uninstall trick, and no Settings blocking. Master Pause, Android Settings, default dialer, launcher, and immediate gate exits always remain available.</p></details>
+        <details><summary>Does the short-form guard read my messages or screen text?</summary><p>No. The optional Accessibility service checks only the foreground package name and specific YouTube, Instagram, and Snapchat view IDs for short-form video players. It never reads messages, typed text, or passwords.</p></details>
+        <details><summary>How do I verify my downloaded APK?</summary><p>Every release includes a <code>.sha256</code> file. Check the hash and confirm signing certificate SHA-256 <code>c31fdda30a6d1af07d16c7ae25327a95ad66ccaee4815100dc2cda9fb756b6b7</code>. See the <a href="https://github.com/omkargzp78-design/latchgate/blob/main/docs/INSTALLATION.md">Installation Guide</a>.</p></details>
+        <details><summary>Where is physical-device testing documented?</summary><p>Automated verification runs on blank Android 15 cloud emulators. See the transparent <a href="https://github.com/omkargzp78-design/latchgate/blob/main/docs/CMF_PHONE_1_TEST_PLAN.md">CMF Phone 1 test checklist</a> for pending real-hardware checks.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <p><strong>LatchGate</strong> · Earn your time. Own your attention.</p>
+    <p class="muted">MIT License · <a href="https://github.com/omkargzp78-design/latchgate">GitHub</a> · <a href="https://github.com/omkargzp78-design/latchgate/blob/main/PRIVACY.md">Privacy</a> · <a href="https://github.com/omkargzp78-design/latchgate/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/omkargzp78-design/latchgate/blob/main/CONTRIBUTING.md">Contributing</a></p>
+  </footer>
+
+  <script>
+    const spaces = {
+      study: { title: "Study Mode", sched: "Daily · 4:00 PM – 8:00 PM", ig: "Shielded", yt: "Educational use", wa: "Free", timer: "50 min", gate: "Enabled" },
+      sleep: { title: "Sleep Mode", sched: "Daily · 11:00 PM – 7:00 AM", ig: "Shielded", yt: "Shielded", wa: "Free", timer: "Off", gate: "Enabled" },
+      personal: { title: "Personal", sched: "Manual", ig: "30 min limit", yt: "Free", wa: "Free", timer: "25 min", gate: "Optional" },
+      school: { title: "School", sched: "Weekdays · 8:00 AM – 3:00 PM", ig: "Shielded", yt: "Educational use", wa: "Free", timer: "45 min", gate: "Enabled" }
+    };
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const s = spaces[btn.dataset.space];
+        if (!s) return;
+        document.querySelectorAll('.tab').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+        document.getElementById('spaceTitle').textContent = s.title;
+        document.getElementById('spaceSchedule').textContent = s.sched;
+        document.getElementById('spIg').textContent = s.ig;
+        document.getElementById('spYt').textContent = s.yt;
+        document.getElementById('spWa').textContent = s.wa;
+        document.getElementById('spTimer').textContent = s.timer;
+        document.getElementById('spGate').textContent = s.gate;
+      });
+    });
+  </script>
+</body>
+</html>

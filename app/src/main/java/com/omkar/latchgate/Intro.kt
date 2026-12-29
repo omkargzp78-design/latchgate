@@ -136,24 +136,35 @@ fun Intro(
                     Canvas(Modifier.fillMaxSize()) {
                         drawCircle(
                             Brush.radialGradient(
-                                listOf(Mint.copy(alpha = 0.14f), Color.Transparent),
+                                listOf(Color(0xFF0EA5E9).copy(alpha = 0.16f), Color.Transparent),
                                 center = Offset(size.width / 2f, size.height * 0.45f),
                                 radius = size.width * 0.55f
                             )
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Canvas(Modifier.size(104.dp).scale(scale.value)) {
-                            val brush = Brush.linearGradient(listOf(Mint, Sky, Violet))
+                        Canvas(Modifier.size(112.dp).scale(scale.value)) {
                             val w = size.width
-                            val stroke = Stroke(w * 0.062f, cap = StrokeCap.Round)
-                            drawArc(brush, 180f, 180f * sweep.value, false, Offset(w * 0.28f, w * 0.08f), Size(w * 0.44f, w * 0.56f), style = stroke)
-                            drawRoundRect(brush, Offset(w * 0.16f, w * 0.36f), Size(w * 0.68f, w * 0.54f), CornerRadius(w * 0.11f), style = stroke)
-                            drawLine(brush, Offset(w * 0.5f, w * 0.57f), Offset(w * 0.5f, w * 0.57f + w * 0.12f * sweep.value), stroke.width, StrokeCap.Round)
+                            val strokeWidth = w * 0.135f
+                            val stroke = Stroke(strokeWidth, cap = StrokeCap.Butt)
+                            val inset = w * 0.14f
+                            val arcSize = Size(w - inset * 2f, w - inset * 2f)
+                            val topLeft = Offset(inset, inset)
+                            val ocean = Color(0xFF0EA5E9)
+                            val ice = Color(0xFF7DD3FC)
+                            // Two interlocking chamfered Aperture Latch arcs
+                            drawArc(ocean, 144f, 162f * sweep.value, false, topLeft, arcSize, style = stroke)
+                            drawArc(ocean, 324f, 162f * sweep.value, false, topLeft, arcSize, style = stroke)
+                            val innerInset = inset + strokeWidth * 0.40f
+                            val innerSize = Size(w - innerInset * 2f, w - innerInset * 2f)
+                            val innerStroke = Stroke(w * 0.028f, cap = StrokeCap.Butt)
+                            drawArc(ice, 144f, 146f * sweep.value, false, Offset(innerInset, innerInset), innerSize, style = innerStroke)
+                            drawArc(ice, 324f, 146f * sweep.value, false, Offset(innerInset, innerInset), innerSize, style = innerStroke)
+                            drawCircle(ice, radius = w * 0.068f * sweep.value, center = Offset(w / 2f, w / 2f))
                         }
                         Spacer(Modifier.height(20.dp))
                         Text("LatchGate", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Primary)
-                        Text("Earn a break. Pause before scrolling.", color = SecondaryText, fontSize = 13.sp)
+                        Text("Earn your time. Own your attention.", color = SecondaryText, fontSize = 13.sp)
                     }
                 }
             }

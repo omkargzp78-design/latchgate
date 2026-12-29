@@ -135,7 +135,12 @@ fun MonthlyWrappedSheet(
             Panel(color = CardElevated) {
                 Text("30-day deep focus", color = Muted, fontSize = 12.sp)
                 Text(formatMinutesCompact(data.totalFocusMinutes), style = Counter, fontSize = 36.sp, color = accent)
-                Text("${data.completedSessions} sessions · ${data.habitsCompleted} habits · ${data.gateBailouts} bailouts", color = SecondaryText, fontSize = 12.sp)
+                Text(
+                    "${data.completedSessions} ${if (data.completedSessions == 1) "session" else "sessions"} · " +
+                        "${data.habitsCompleted} ${if (data.habitsCompleted == 1) "habit" else "habits"} · " +
+                        "${data.gateBailouts} ${if (data.gateBailouts == 1) "bailout" else "bailouts"}",
+                    color = SecondaryText, fontSize = 12.sp
+                )
                 data.bestDayLabel?.let { Text("Most focused day: $it", color = Primary, fontSize = 13.sp) }
             }
             if (data.highlights.isNotEmpty()) {

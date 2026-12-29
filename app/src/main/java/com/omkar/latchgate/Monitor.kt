@@ -46,6 +46,7 @@ class Monitor : Service() {
     private var overrideTier: Tier? = null
     private val pill by lazy { SessionPill(this) }
     private var allowed = emptyMap<String, Target>()
+    private var cachedHomePkg: String? = null
     private var lastAllowedRefreshMs = 0L
     private lateinit var repo: Repository
     private val awake = MutableStateFlow(false)
@@ -59,6 +60,9 @@ class Monitor : Service() {
                         lastAllowedRefreshMs = System.currentTimeMillis()
                         scope.launch {
                             allowed = withContext(Dispatchers.IO) { blockable().associateBy { it.pkg } }
+                            cachedHomePkg = withContext(Dispatchers.IO) {
+                                packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+                            }
                         }
                     }
                 }
@@ -109,6 +113,9 @@ class Monitor : Service() {
             repo = (application as LatchApp).repository.await()
             repo.watch("monitor")
             allowed = withContext(Dispatchers.IO) { blockable().associateBy { it.pkg } }
+            cachedHomePkg = withContext(Dispatchers.IO) {
+                packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+            }
             lastAllowedRefreshMs = System.currentTimeMillis()
             cursor = System.currentTimeMillis()
             launch {
@@ -128,8 +135,8 @@ class Monitor : Service() {
             }
             launch {
                 Signals.foreground.collect { pkg ->
-                    val homePkg = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
-                    if (pkg == homePkg) {
+                    val homePkg = cachedHomePkg
+                    if (homePkg != null && pkg == homePkg) {
                         lock.withLock { clear() }
                     } else if (pkg in allowed && overlay == null && awake.value && !paused && !locked() && pkg != current) {
                         lock.withLock { inspect(pkg) }
@@ -144,7 +151,7 @@ class Monitor : Service() {
                         val now = System.currentTimeMillis()
                         val pkg = withContext(Dispatchers.IO) {
                             val events = getSystemService(UsageStatsManager::class.java)
-                                .queryEvents(cursor.coerceAtLeast(now - 60000), now)
+                                .queryEvents(cursor.coerceIn(now - 60000L, now), now)
                             val event = UsageEvents.Event()
                             var last: String? = null
                             while (events != null && events.hasNextEvent()) {
@@ -321,11 +328,12 @@ class Monitor : Service() {
         }
         val accent = accentFor(c.prefs)
         val reduced = c.prefs.on("reduced")
+        val dotMatrix = c.prefs.on("dotMatrix")
         view.setViewTreeLifecycleOwner(holder)
         view.setViewTreeSavedStateRegistryOwner(holder)
         view.setViewTreeViewModelStoreOwner(holder)
         view.setContent {
-            CompositionLocalProvider(LocalAccent provides accent, LocalReducedMotion provides reduced) {
+            CompositionLocalProvider(LocalAccent provides accent, LocalReducedMotion provides reduced, LocalDotMatrix provides dotMatrix) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = accent, onPrimary = Color.Black, onBackground = Primary, background = Color.Black)) {
                     CompositionLocalProvider(LocalContentColor provides Primary) {
                         Gate(
@@ -392,7 +400,7 @@ class Monitor : Service() {
         scope.cancel()
         pill.clear()
         hide()
-        unregisterReceiver(receiver)
+        runCatching { unregisterReceiver(receiver) }
         super.onDestroy()
     }
 }

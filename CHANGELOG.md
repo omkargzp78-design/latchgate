@@ -1,8 +1,26 @@
 # Changelog
 
-## [1.0.0-beta.9](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0-beta.9)
+## [1.0.0](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0)
 
-Android version code 9.
+Android version code 10. Official first stable public release (*"Earn your time. Own your attention."*).
+
+- Adopt the new **Ocean Blue Aperture Latch** (`#0EA5E9` / `#7DD3FC`) vector identity across Android adaptive icons (`mipmap-anydpi-v26`), Android 13+ Material You monochrome themed icons, transparent white status-bar/tile silhouettes, animated splash reveal, README, and GitHub Pages website.
+- Production-readiness audit fixes:
+  - Clamp `UsageStatsManager.queryEvents` cursor (`cursor.coerceIn(now - 60_000, now)`) so clock rollbacks never pass inverted bounds.
+  - Cache resolved default launcher package in `Monitor` (refreshed every 5 minutes on screen-on) and guard `unregisterReceiver`.
+  - Pass `LocalDotMatrix` into `Monitor`'s `ComposeView` gate overlay.
+  - Add 64-entry `LruCache<String, ImageBitmap>` to `AppIcon` to avoid repeated icon decoding during 120 Hz scrolling.
+  - Add DST/timezone-safe `completedOn(habitId, dateKey)` reward deduplication check before inserting habit completions (preserving Room schema `v6`).
+  - Clear password char buffer inside `BackupCrypto.deriveKey` `finally`.
+  - Keep Focus Space icons visible when active instead of swapping to a checkmark badge, and fix singular/plural labels in Focus Spaces and Monthly Wrapped.
+- Extend `tools/Next-Version.ps1` with `-rc.N` prerelease support and add `tools/Release100Test.java`.
+- Ship complete open-source launch suite: `PRIVACY.md`, `CODE_OF_CONDUCT.md`, `docs/INSTALLATION.md`, `docs/TROUBLESHOOTING.md`, `docs/ARCHITECTURE.md`, `docs/CMF_PHONE_1_TEST_PLAN.md`, `docs/STORE_LISTING.md`, and zero-tracker OLED GitHub Pages website (`docs/index.html`).
+- Includes all Phase 9 features (never published as a separate Beta 9 tag): flagship **Focus Spaces**, redesigned **Today** screen, optional Nothing OS dot-matrix typography, **Morning Briefing**, **Evening Reflection**, **Focus Timeline**, **7×24 App Launch Heatmap**, **Habit Chains**, **Distraction Journal**, **Monthly Wrapped**, **Smart Suggestions**, static launcher shortcuts, `<60s` onboarding, and in-app **Diagnostics & recovery**.
+- **Verification note:** Verified on blank Android 15 (API 35) cloud emulators plus pure-JVM, storage migration (`v1`–`v5 → v6`), and manifest audits. Physical-device CMF Phone 1 testing was skipped by owner request for initial `v1.0.0` publication and remains documented as pending in `docs/CMF_PHONE_1_TEST_PLAN.md`.
+
+## [1.0.0-beta.9] (Rolled into v1.0.0)
+
+Never published separately; superseded directly by `v1.0.0` above.
 
 - Add flagship **Focus Spaces** (`Study Mode`, `Sleep Mode`, `Personal`, `School`, and custom spaces) with per-space icons, colors, default focus timers, Sentence Gate toggle, overnight-safe weekday schedules, manual overrides, and per-app rules (`Shielded`, `Educational use`, `30 min limit`, `Free`) integrated directly into `Monitor`.
 - Redesign **Today** screen inspired by Nothing OS, Linear, and Apple Health: greeting with optional name, subtle ambient OLED glow, centered interactive Focus Score ring with weekly delta, 2-column `Deep Focus` / `Habits` stat tiles, Active Space card, prominent `Start Focus Session` CTA, swipe-to-complete & long-press routine rows, and collapsible Morning Briefing / Evening Reflection card — every section rearrangeable and optional.

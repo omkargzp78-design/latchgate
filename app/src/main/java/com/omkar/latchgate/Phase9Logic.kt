@@ -133,8 +133,8 @@ fun buildMonthlyWrapped(
     val notes = mutableListOf<String>()
     if (totalMins >= 60) notes.add("You invested ${totalMins / 60}h ${totalMins % 60}m in deep focus.")
     else if (totalMins > 0) notes.add("You logged ${totalMins}m of deep focus over the last 30 days.")
-    if (habitsCompleted > 0) notes.add("You completed $habitsCompleted habit check-ins.")
-    if (gateBailouts > 0) notes.add("You paused and closed distracting apps $gateBailouts times.")
+    if (habitsCompleted > 0) notes.add("You completed $habitsCompleted habit ${if (habitsCompleted == 1) "check-in" else "check-ins"}.")
+    if (gateBailouts > 0) notes.add("You paused and closed distracting apps $gateBailouts ${if (gateBailouts == 1) "time" else "times"}.")
     return MonthlyWrappedData(monthLabel, totalMins, completedFocusSessions, habitsCompleted, bestLabel, gateBailouts, topDistractingApp, notes)
 }
 

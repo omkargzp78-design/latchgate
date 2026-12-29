@@ -19,7 +19,8 @@
     <application android:name=".LatchApp" android:label="LatchGate"
         android:allowBackup="false" android:fullBackupContent="@xml/backup"
         android:dataExtractionRules="@xml/extraction" android:usesCleartextTraffic="false"
-        android:theme="@style/Theme.LatchGate" android:icon="@drawable/latch">
+        android:theme="@style/Theme.LatchGate" android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <service android:name=".Monitor" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled local foreground app usage detection for timed focus gates while screen is on"/>

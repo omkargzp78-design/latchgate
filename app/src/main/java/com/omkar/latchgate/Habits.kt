@@ -246,12 +246,14 @@ fun Today(
                     border = if (activeSpace != null) BorderStroke(1.dp, spCol.copy(alpha = 0.45f)) else Hairline
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HabitIconBadge(habitIcon(activeSpace?.iconKey ?: "timer"), spCol, activeSpace != null, size = 38.dp)
+                        HabitIconBadge(habitIcon(activeSpace?.iconKey ?: "timer"), spCol, activeSpace != null, size = 38.dp, showCheckWhenCompleted = false)
                         Column(Modifier.weight(1f)) {
                             Text(activeSpace?.name ?: "No active space", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Text(
-                                activeSpace?.let { "${shieldedCount(it.appPolicies)} apps shielded" + if (it.focusMinutes > 0) " · ${it.focusMinutes}m timer" else "" }
-                                    ?: "Tap to configure Study, Sleep & Personal",
+                                activeSpace?.let {
+                                    val sc = shieldedCount(it.appPolicies)
+                                    "$sc ${if (sc == 1) "app" else "apps"} shielded" + if (it.focusMinutes > 0) " · ${it.focusMinutes}m timer" else ""
+                                } ?: "Tap to configure Study, Sleep & Personal",
                                 color = Muted, fontSize = 12.sp
                             )
                         }

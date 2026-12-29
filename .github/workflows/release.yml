@@ -54,6 +54,7 @@ jobs:
           java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/Beta7Test.java
           java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/Beta8Test.java
           java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/Beta9Test.java
+          java -cp "app/build/tmp/kotlin-classes/release:$stdlib" tools/Release100Test.java
       - name: Sign tagged releases
         if: startsWith(github.ref, 'refs/tags/')
         env:
