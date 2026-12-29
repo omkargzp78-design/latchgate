@@ -95,8 +95,8 @@ class Beta8Test {
         check(ach.stream().filter(Achievement::getUnlocked).count() == 5, "5 unlocked (first, 10h, 7d, weekly, screen)");
 
         // 7. Custom Accent Hex parser
-        check(ThemeKt.parseCustomAccentArgb("#22C55E") != null, "Valid custom hex");
-        check(ThemeKt.parseCustomAccentArgb("bad") == null, "Invalid custom hex rejected");
+        check(AccentLogicKt.parseCustomAccentArgb("#22C55E") != null, "Valid custom hex");
+        check(AccentLogicKt.parseCustomAccentArgb("bad") == null, "Invalid custom hex rejected");
 
         // 8. Backup format v2 accepts Beta 7 v1 envelope
         byte[] v2Blob = BackupCrypto.INSTANCE.encrypt("{\"formatVersion\":2}", "pass123".toCharArray());

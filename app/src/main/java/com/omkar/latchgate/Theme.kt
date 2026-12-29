@@ -59,13 +59,6 @@ val accentsUI = listOf(Mint, Color(0xFF38BDF8), Color(0xFFA855F7), Amber, Color(
 val accentHexes = listOf(0xFF22C55E.toInt(), 0xFF38BDF8.toInt(), 0xFFA855F7.toInt(), 0xFFF59E0B.toInt(), 0xFFE4E4E7.toInt())
 val accentLabels = listOf("Emerald", "Ocean", "Purple", "Amber", "Mono", "Custom")
 
-fun parseCustomAccentArgb(hexRaw: String): Int? {
-    val clean = hexRaw.trim().removePrefix("#")
-    if (clean.length != 6 || !clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
-    val rgb = clean.toLong(16).toInt()
-    return (0xFF000000.toInt() or rgb)
-}
-
 data class HabitColorOption(val name: String, val color: Color, val argb: Int)
 
 val habitColorOptions = listOf(
