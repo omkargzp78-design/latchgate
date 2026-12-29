@@ -73,6 +73,12 @@ def reveal(text):
     raise RuntimeError("Could not scroll to " + text)
 
 
+def scroll_top():
+    for _ in range(4):
+        adb("shell", "input", "swipe", "700", "650", "700", "1900", "300")
+        time.sleep(0.35)
+
+
 def switch_on(text):
     for attempt in range(3):
         reveal(text)
@@ -147,7 +153,9 @@ try:
     check_text("+10m Pass")
     capture("habits")
     tap("Today")
+    reveal("Reading")
     tap("Reading")
+    scroll_top()
     check_text("1 Pass • 10m")
     capture("today")
     tap("Focus Score")
@@ -155,11 +163,16 @@ try:
     capture("focus_score")
     tap("Done")
     reveal("ACTIVE SPACE")
-    tap("No active space")
+    nodes = nodes_now()
+    space_lbl = next((n.get("text") for n in nodes if n.get("text") in ("Study Mode", "Sleep Mode", "School", "Personal", "No active space")), None)
+    if space_lbl is None:
+        raise RuntimeError("Active space card not found")
+    tap(space_lbl)
     check_text("Focus Spaces")
     capture("focus_spaces")
-    tap("Load Study, Sleep, Personal & School")
-    time.sleep(1)
+    if any(n.get("text") == "Load Study, Sleep, Personal & School" for n in nodes_now()):
+        tap("Load Study, Sleep, Personal & School")
+        time.sleep(1)
     capture("focus_spaces_loaded")
     tap("Done")
     reveal("Garden")
@@ -175,6 +188,7 @@ try:
     check_text("Achievements")
     capture("achievements")
     tap("Done")
+    scroll_top()
     tap("1 Pass • 10m")
     check_text("10 min available")
     capture("wallet")
