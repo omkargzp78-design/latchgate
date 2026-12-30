@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.1.0)
+
+Android version code 11.
+
+- Add opt-in **Child Protection** offline adult website blocker (`Shields → Child Protection → Manage`, **OFF by default** behind a separate privacy disclosure dialog):
+  - Bundled `adult_domains.bin` (`LGAB v1`, `64,349` unique one-way 64-bit SHA-256 domain prefixes, `514 KB`) built reproducibly via `tools/build-adult-db.mjs` from MIT-licensed `StevenBlack/hosts` porn-only extensions with mainstream safe exclusions — zero plaintext explicit domains in the repo or APK, zero network permissions.
+  - Checks **only** supported browser address-bar view IDs (Chrome, Brave, Edge, Firefox, Samsung Internet, Opera, DuckDuckGo, Kiwi, Vivaldi, Cromite) locally in memory while unfocused so search queries are ignored.
+  - Supports adult TLDs (`.xxx`, `.adult`, `.porn`, `.sex`), parent-domain matching, user custom blocked domains, allowlist exceptions (always win), local hosts-file import via Android's file picker (hashed on device), calm non-sensitive notifications, and anonymous `ADULT_SITE_BLOCKED` timeline counts (never logs or stores visited URLs/domains).
+  - Preserves voluntary controls (no PIN, no Device Admin, no anti-uninstall; Master Pause always wins).
+  - Add local **Check a domain locally** tester and Child Protection status row inside **Diagnostics**.
+- Appends `EventType.ADULT_SITE_BLOCKED` (zero Room schema bump; Room stays at `v6`).
+- Update `PRIVACY.md`, `Shields.kt` Accessibility disclosure, `strings.xml`, `docs/ARCHITECTURE.md`, `docs/TROUBLESHOOTING.md`, `docs/STORE_LISTING.md`, `README.md`, and the website with honest offline coverage limits.
+
 ## [1.0.0](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0)
 
 Android version code 10. Official first stable public release (*"Earn your time. Own your attention."*).

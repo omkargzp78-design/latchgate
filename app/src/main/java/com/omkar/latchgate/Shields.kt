@@ -82,8 +82,8 @@ fun AccessGuard() {
     if (disclosure) AlertDialog(
         onDismissRequest = { disclosure = false },
         containerColor = CardBlack,
-        title = { Text("Allow short-form detection?") },
-        text = { Text("Android Accessibility lets LatchGate inspect the foreground app name and look for specific view IDs in YouTube, Instagram and Snapchat. When you enable a guard, LatchGate presses Back on detected short videos. It records the app and time locally. It does not read messages, typed text or passwords, or send data off your phone. You can turn it off in Accessibility settings at any time.") },
+        title = { Text("Allow optional Accessibility guard?") },
+        text = { Text("Android Accessibility lets LatchGate inspect the foreground app name and targeted view IDs:\n\n• Short-form guard: checks player view IDs in YouTube, Instagram and Snapchat and presses Back on detected short videos.\n• Child Protection (OFF by default; requires separate opt-in): checks ONLY supported browser address-bar view IDs locally in memory against SHA-256 hashed adult domains.\n\nIt never reads messages, passwords, or arbitrary screen content, never logs visited URLs, and never sends data off your phone. Turn it off anytime in Accessibility settings.") },
         confirmButton = {
             TextButton({
                 disclosure = false
@@ -107,6 +107,7 @@ fun Shields(
     onOpenBedtime: () -> Unit = {},
     onOpenIntentions: () -> Unit = {},
     onOpenSpaces: () -> Unit = {},
+    onOpenChildProtect: () -> Unit = {},
     preview: (Challenge) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -197,6 +198,28 @@ fun Shields(
                     }
                 }
                 AccessGuard()
+            }
+            Panel {
+                val cpOn = p.on("childProtectOn")
+                val cpToday = events.count { it.timestamp >= dayStart() && it.type == EventType.ADULT_SITE_BLOCKED }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Child Protection", fontSize = 18.sp)
+                        Text(
+                            when {
+                                !cpOn -> "Offline adult website blocker · Off"
+                                p.paused -> "Paused by Master Pause"
+                                active -> "Active · $cpToday closed today"
+                                else -> "Needs Accessibility enabled"
+                            },
+                            color = if (cpOn && active && !p.paused) accent else Muted,
+                            fontSize = 13.sp
+                        )
+                    }
+                    OutlinedButton(onOpenChildProtect, border = HairlineStrong) {
+                        Text("Manage", color = accent)
+                    }
+                }
             }
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {

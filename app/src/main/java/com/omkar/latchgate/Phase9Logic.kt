@@ -59,6 +59,7 @@ fun buildDayTimeline(
             EventType.SOCIAL_BAILED -> items.add(TimelineItem(ts, TimelineKind.GATE_BAILED, "Closed $name", "Chose to bail out"))
             EventType.SOCIAL_OPENED -> items.add(TimelineItem(ts, TimelineKind.GATE_OPENED, "Opened $name", "Intentional session"))
             EventType.SHORT_FORM_BLOCKED -> items.add(TimelineItem(ts, TimelineKind.SHORT_FORM, "Exited short-form", name))
+            EventType.ADULT_SITE_BLOCKED -> items.add(TimelineItem(ts, TimelineKind.SHORT_FORM, "Closed restricted site", "Child Protection"))
             else -> Unit
         }
     }

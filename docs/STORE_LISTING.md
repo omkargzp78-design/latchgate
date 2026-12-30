@@ -25,7 +25,9 @@
 
 ## 2. Google Play Policy Declarations Required Before Submission
 
-- **AccessibilityService API (`DoomscrollAccessibilityService`):** Google Play requires a prominent in-app disclosure (already implemented in `Shields.kt`) **plus** a Play Console declaration and demo video explaining why view-ID short-form exit (`YouTube Shorts`, `Instagram Reels`, `Snapchat Spotlight`) cannot use another API, confirming zero text/message/password collection.
+- **AccessibilityService API (`DoomscrollAccessibilityService`):** Google Play requires a prominent in-app disclosure (implemented in `Shields.kt` and separately in `ChildProtectionUi.kt`) **plus** a Play Console declaration and demo video explaining:
+  1. Short-form exit (`YouTube Shorts`, `Instagram Reels`, `Snapchat Spotlight`) via targeted player view IDs.
+  2. Opt-in Child Protection (OFF by default) checking only supported browser address-bar view IDs locally in memory against one-way SHA-256 adult domain prefixes (`adult_domains.bin`). Zero URLs, messages, typed form text, or passwords are stored or transmitted.
 - **Foreground Service (`FOREGROUND_SERVICE_SPECIAL_USE`):** Requires justification in Play Console matching `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` (`User-enabled local foreground app usage detection for timed focus gates while screen is on`).
 - **`PACKAGE_USAGE_STATS` & `SYSTEM_ALERT_WINDOW`:** Review current Google Play policy restrictions on usage-access and overlay apps prior to submission.
 - **Data Safety Form:**

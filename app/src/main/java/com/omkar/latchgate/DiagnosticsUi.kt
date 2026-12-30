@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 fun DiagnosticsSheet(
     repo: Repository,
     activeSpaceName: String?,
+    childProtectOn: Boolean = false,
     onClose: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -72,7 +73,7 @@ fun DiagnosticsSheet(
         }.getOrDefault(60)
     }
     val version = remember {
-        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.0.0-beta.9" }.getOrDefault("1.0.0-beta.9")
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.1.0" }.getOrDefault("1.1.0")
     }
     val nfc = remember { nfcAvailability(ctx) }
 
@@ -115,6 +116,19 @@ fun DiagnosticsSheet(
                 DiagLine("Usage access", if (usage) "Granted" else "Missing", if (usage) accent else Amber)
                 DiagLine("Display over apps", if (overlay) "Granted" else "Missing", if (overlay) accent else Amber)
                 DiagLine("Short-form guard", if (access) "Connected" else "Off", if (access) accent else Muted)
+                DiagLine(
+                    "Child Protection",
+                    when {
+                        !childProtectOn -> "Off"
+                        access -> "Active"
+                        else -> "Needs Accessibility"
+                    },
+                    when {
+                        !childProtectOn -> Muted
+                        access -> accent
+                        else -> Amber
+                    }
+                )
                 DiagLine("Notifications", if (notify) "Allowed" else "Blocked", if (notify) accent else Amber)
             }
 

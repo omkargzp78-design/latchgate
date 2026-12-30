@@ -227,6 +227,12 @@ try:
     for page in ["Insights", "Shields"]:
         tap(page)
         capture(page.lower())
+    reveal("Child Protection")
+    tap("Manage")
+    check_text("Child Protection")
+    capture("child_protection")
+    tap("Done")
+    scroll_top()
     for _ in range(5):
         field = next((n for n in nodes_now() if n.get("class") == "android.widget.EditText" and n.get("package") == pkg), None)
         if field is not None:

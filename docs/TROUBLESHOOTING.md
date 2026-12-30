@@ -36,3 +36,9 @@ Check **Settings → About LatchGate → Open Diagnostics & recovery** first —
 ## Screen time shows "No data" or differs from Digital Wellbeing
 
 - Enable **Usage access** in Android Settings. Android's `UsageStatsManager` buckets usage differently from Digital Wellbeing, so values are labeled as estimates. LatchGate's own measured metrics (focus minutes, habit check-ins, gate bailouts) come strictly from its encrypted local database.
+
+## Child Protection did not close a restricted website
+
+- Confirm **Child Protection → Block adult websites** is toggled **ON** (it is OFF by default), **Master Pause** is OFF, and **Accessibility** is enabled.
+- Verify the domain using **Child Protection → Check a domain locally** (checks your allowlist, custom domains, imported hosts file, `.xxx`/`.adult`/`.porn`/`.sex` TLDs, and the offline `LGAB v1` database).
+- Note the honest coverage limits: supported browsers only (Chrome, Brave, Edge, Firefox, Samsung Internet, Opera, DuckDuckGo, Kiwi, Vivaldi, Cromite). In-app WebViews, unsupported browsers, images/videos/DMs, and newly registered domains not in the offline database are not covered. If a legitimate site is blocked by mistake, add it under **Allowlist exceptions**.

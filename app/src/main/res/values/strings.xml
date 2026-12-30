@@ -1,5 +1,5 @@
 <resources>
-    <string name="guard_description">Optional short-video guard. Checks package names and specific view IDs, presses Back on detected feeds and counts exits locally. No screen text is collected.</string>
+    <string name="guard_description">Optional short-video guard and opt-in Child Protection browser domain blocker. Checks only package names and targeted view IDs locally in memory; no URLs, messages, or passwords are stored or sent.</string>
     <string name="widget_progress_label">LatchGate Daily Progress</string>
     <string name="widget_progress_desc">Daily habit ring, streak, pass balance and active focus status.</string>
     <string name="widget_checklist_label">LatchGate Today’s Habits</string>

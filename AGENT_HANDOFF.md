@@ -2,8 +2,9 @@
 
 ## Current Baseline
 
-- **Release:** `v1.0.0` (`versionCode = 10`, Room schema `v6`, stable launch)
-- **Prior published release:** `v1.0.0-beta.8` (`versionCode = 8`, Room schema `v5`; Phase 9 / `beta.9` was rolled directly into `v1.0.0`)
+- **Release:** `v1.1.0` (`versionCode = 11`, Room schema `v6`, stable release)
+- **Prior published release:** `v1.0.0` (`versionCode = 10`, Room schema `v6`)
+- **Child Protection DB:** `app/src/main/assets/adult_domains.bin` (`LGAB v1`, `64,349` unique 64-bit SHA-256 prefixes, `514,808` bytes, MIT `StevenBlack/hosts` porn-only extensions via `tools/build-adult-db.mjs`; notice in `adult_domains.NOTICE.txt`)
 - **Brand identity:** Ocean Blue Aperture Latch (`#0EA5E9` / `#7DD3FC`) — adaptive icon (`mipmap-anydpi-v26`), Android 13+ monochrome layer, transparent notification/tile icon (`drawable/latch.xml`), animated splash reveal (`Intro.kt`), and `docs/brand/latchgate-aperture-blue.{svg,png}`
 - **Signing cert SHA-256 fingerprint:** `c31fdda30a6d1af07d16c7ae25327a95ad66ccaee4815100dc2cda9fb756b6b7`
 - **Database migrations:** `MIGRATION_1_2`..`MIGRATION_5_6` (non-destructive; schemas `1.json`–`6.json` committed under `app/schemas/com.omkar.latchgate.GateDatabase/`)

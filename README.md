@@ -8,9 +8,9 @@
 
 Android 9+ · Offline-first · Encrypted local storage · Zero accounts
 
-![Version](https://img.shields.io/badge/release-v1.0.0-0ea5e9) ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7452ff) ![Compose](https://img.shields.io/badge/Jetpack-Compose-38bdf8) ![OLED](https://img.shields.io/badge/OLED-000000-black) ![Offline](https://img.shields.io/badge/Internet_permission-none-22c55e) ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
+![Version](https://img.shields.io/badge/release-v1.1.0-0ea5e9) ![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7452ff) ![Compose](https://img.shields.io/badge/Jetpack-Compose-38bdf8) ![OLED](https://img.shields.io/badge/OLED-000000-black) ![Offline](https://img.shields.io/badge/Internet_permission-none-22c55e) ![MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-[**Download LatchGate v1.0.0 (Signed APK)**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.0.0/LatchGate-v1.0.0.apk) · [Release notes & checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.0.0) · [Website](https://omkargzp78-design.github.io/latchgate/) · [Changelog](CHANGELOG.md)
+[**Download LatchGate v1.1.0 (Signed APK)**](https://github.com/omkargzp78-design/latchgate/releases/download/v1.1.0/LatchGate-v1.1.0.apk) · [Release notes & checksum](https://github.com/omkargzp78-design/latchgate/releases/tag/v1.1.0) · [Website](https://omkargzp78-design.github.io/latchgate/) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -36,6 +36,7 @@ Android 9+ · Offline-first · Encrypted local storage · Zero accounts
 
 ## Key Features
 
+- **Child Protection (Opt-In Offline Blocker):** Off by default behind an explicit disclosure dialog. Checks only supported browser address-bar view IDs locally in memory against `64,349` SHA-256-hashed adult domains (`514 KB`), adult TLDs (`.xxx`, `.adult`, `.porn`, `.sex`), custom blocked domains, allowlist exceptions, and local hosts-file imports — zero URL logging and voluntary controls (no Device Admin).
 - **Focus Spaces (Flagship):** Ready-made `Study Mode` (4–8 PM, 50m focus), `Sleep Mode` (11 PM–7 AM overnight), `Personal` (manual, 25m), `School` (weekdays 8 AM–3 PM), and custom spaces with per-app modes (`Shielded`, `Educational use`, `30 min limit`, `Free`) and manual overrides.
 - **Redesigned OLED Today Screen:** Greeting with optional name, interactive Focus Score ring (`30/30/25/15` reweighted transparently), `Deep Focus` / `Habits` tiles, Active Space card, primary Focus CTA, collapsible Morning Briefing / Evening Reflection, and swipe-to-complete routine rows — every section rearrangeable and optional.
 - **Deep Focus & Pomodoro:** Persistent `1–180m` countdowns, live notification controls, completion haptics, reward deduplication, and inline Distraction Journal.

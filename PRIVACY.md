@@ -1,6 +1,6 @@
 # LatchGate Privacy Policy
 
-**Last updated:** December 29, 2026  
+**Last updated:** December 30, 2026  
 **Applies to:** LatchGate for Android (`com.omkar.latchgate`)
 
 LatchGate is an offline-first focus and habit application. Your data stays on your device.
@@ -36,11 +36,11 @@ When you grant optional **Usage Access** (`PACKAGE_USAGE_STATS`), LatchGate quer
 | `SYSTEM_ALERT_WINDOW` | Show the pause gate or floating session pill above shielded apps | Yes |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keep user-enabled local monitoring running while the screen is on | Yes (only while monitoring is on) |
 | `POST_NOTIFICATIONS` | Focus countdown, monitoring status, and optional habit reminders | Yes |
-| `BIND_ACCESSIBILITY_SERVICE` | Inspect foreground package name and specific view IDs in YouTube, Instagram, and Snapchat to press Back on short-form videos when enabled | Yes |
+| `BIND_ACCESSIBILITY_SERVICE` | Inspect foreground package name and targeted view IDs: short-form players (YouTube, Instagram, Snapchat) and, **only when separately opted in**, supported browser address-bar view IDs checked locally in memory against SHA-256 hashed adult domains | Yes |
 | `NFC` | Optional read-only tag check-in for habits (`required="false"`) | Yes |
 | `VIBRATE` | Optional haptic feedback | Yes |
 
-LatchGate's Accessibility service **does not** read messages, typed text, passwords, notifications, or arbitrary screen content.
+When **Child Protection** is explicitly enabled (off by default, behind a separate disclosure dialog), LatchGate extracts only the hostname from supported browser address bars in memory and compares one-way SHA-256 prefixes against the offline `adult_domains.bin` database (plus any user-imported local hosts file, adult TLDs, custom blocked domains, and allowlist overrides). **Visited URLs and domains are never stored, logged, or sent off your device** — only an anonymous timestamped `ADULT_SITE_BLOCKED` count and browser package name are recorded locally. LatchGate's Accessibility service **does not** read messages, typed form text, passwords, notifications, or arbitrary screen content.
 
 ## 5. Portable Backups & Shared Images
 

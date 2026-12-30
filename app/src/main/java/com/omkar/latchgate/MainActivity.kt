@@ -460,6 +460,7 @@ private fun Shell(
     var showJournal by rememberSaveable { mutableStateOf(false) }
     var showWrapped by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+    var showChildProtect by rememberSaveable { mutableStateOf(false) }
     val signalTick = deepFocusSignal?.collectAsStateWithLifecycle()?.value ?: 0
     LaunchedEffect(signalTick) {
         if (signalTick > 0) deepFocus = true
@@ -625,7 +626,15 @@ private fun Shell(
     if (showChains) HabitChainsSheet(repo, habitChains, habits) { showChains = false }
     if (showJournal) DistractionJournalSheet(repo, journalThoughts, activeSpace?.name ?: "Focus") { showJournal = false }
     if (showWrapped) MonthlyWrappedSheet(prefs, wrappedData) { showWrapped = false }
-    if (showDiagnostics) DiagnosticsSheet(repo, activeSpace?.name) { showDiagnostics = false }
+    if (showChildProtect) {
+        ChildProtectionSheet(
+            repo = repo,
+            prefs = prefs,
+            blockedToday = events.count { it.timestamp >= dayStart(day) && it.type == EventType.ADULT_SITE_BLOCKED },
+            onClose = { showChildProtect = false }
+        )
+    }
+    if (showDiagnostics) DiagnosticsSheet(repo, activeSpace?.name, prefs.on("childProtectOn")) { showDiagnostics = false }
     if (showScore) {
         FocusScoreSheet(
             scoreResult = scoreToday,
@@ -790,7 +799,8 @@ private fun Shell(
                                 onOpenLimits = { showLimits = true },
                                 onOpenBedtime = { showBedtime = true },
                                 onOpenIntentions = { showIntentions = true },
-                                onOpenSpaces = { showSpaces = true }
+                                onOpenSpaces = { showSpaces = true },
+                                onOpenChildProtect = { showChildProtect = true }
                             ) { preview = it }
                             else -> Insights(
                                 prefs,

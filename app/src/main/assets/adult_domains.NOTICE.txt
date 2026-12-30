@@ -1,0 +1,19 @@
+LatchGate Offline Adult Domain Hash Database (adult_domains.bin)
+Generated: 2026-12-30
+Format: LGAB v1 (sorted 64-bit signed SHA-256 prefixes of normalized domains)
+Unique domain hashes: 64349
+Binary size: 514808 bytes
+Binary SHA-256: a642a182b3c67080f636354e19e7f8a0cf600394535759ea993079732931d014
+
+Upstream source:
+- StevenBlack/hosts porn-only extensions (bigdargon, brijrajparmar27, clefspeare13,
+  sinfonietta, sinfonietta-snuff, tiuxo)
+  Repository: https://github.com/StevenBlack/hosts (MIT License)
+
+Privacy & safety notes:
+- Domains are normalized (lowercased, leading www. stripped) and one-way hashed with
+  SHA-256 before packaging so no plaintext adult domain strings ship in the repository or APK.
+- Built-in mainstream exclusions prevent accidental blocking of core sites
+  (e.g., google.com, youtube.com, wikipedia.org, github.com, whatsapp.com).
+- This offline list cannot cover every newly registered adult domain; users can add custom
+  domains, allowlist overrides, or import local hosts files via Android's file picker.

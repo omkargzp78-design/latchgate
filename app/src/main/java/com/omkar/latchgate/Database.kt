@@ -11,7 +11,7 @@ import java.time.ZoneId
 enum class Category { FOCUS_TIMER, GOOD_APP, HEALTH, DEV_CUSTOM, MANUAL }
 // Always append new values to preserve existing persisted enum names and order.
 enum class Tier { HABIT_AND_GATE, SENTENCE_ONLY, SPEED_BUMP_3S, FREE, ADAPTIVE }
-enum class EventType { PHONE_UNLOCK, SHORT_FORM_BLOCKED, SOCIAL_INTERCEPTED, SOCIAL_BAILED, SOCIAL_OPENED }
+enum class EventType { PHONE_UNLOCK, SHORT_FORM_BLOCKED, SOCIAL_INTERCEPTED, SOCIAL_BAILED, SOCIAL_OPENED, ADULT_SITE_BLOCKED }
 
 @Entity(tableName = "habits")
 data class Habit(

@@ -30,10 +30,12 @@ app/src/main/java/com/omkar/latchgate/
 │   ├── FocusSpaceLogic.kt   Focus Spaces schedules, manual override & app policy mapping
 │   ├── Phase9Logic.kt       Morning Briefing, Timeline, 7×24 Heatmap, Habit Chains, Monthly Wrapped
 │   ├── WeeklyReport.kt      Weekly report & factual observation generator
+│   ├── ChildProtectionLogic.kt Host extraction, LGAB v1 binary hash DB, TLD & allow/block evaluation
 │   └── NfcLogic.kt          SHA-256 UID hashing & scan debounce
 ├── Android services, receivers & surfaces
 │   ├── Monitor.kt           Opt-in specialUse foreground service + Compose WindowManager gate overlay
-│   ├── Guard.kt             Opt-in AccessibilityService (view-ID short-form exit only; zero text reading)
+│   ├── Guard.kt             Opt-in AccessibilityService (view-ID short-form exit + opt-in browser URL-bar domain check)
+│   ├── ChildProtectionStore.kt Lazy asset/imported LGAB v1 hash loader & calm non-sensitive notification
 │   ├── Reminders.kt         WorkManager habit reminders & intentional-open check-ins
 │   ├── FocusNotification.kt Live ongoing focus/Pomodoro notification controls
 │   ├── Tiles.kt             Quick Settings tiles (Start focus, Shields pause/resume)
